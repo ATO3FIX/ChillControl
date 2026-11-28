@@ -6,6 +6,8 @@ app_config.json
 settings.json
 wmi_probe_results.txt
 PredatorColdEcoApp_new.exe
+PredatorColdEcoApp.exe
+ChillControl_new.exe
 
 # Local setup / diagnostic helpers
 Setup_Git_And_Login.bat

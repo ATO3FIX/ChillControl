@@ -35,7 +35,7 @@ namespace PredatorColdEcoApp
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleCenter,
                 Font = new Font("Segoe UI Semibold", 9f),
-                Text = "PredatorColdEco  |  Loading...",
+                Text = "ChillControl  |  Loading...",
                 Cursor = Cursors.Hand
             };
             _lblText.MouseDown += (s, e) => {

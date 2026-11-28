@@ -28,11 +28,11 @@ namespace PredatorColdEcoApp
             }
 
             bool createdNew;
-            using (var mutex = new Mutex(true, "PredatorColdEcoApp_SingleInstance", out createdNew))
+            using (var mutex = new Mutex(true, "ChillControl_SingleInstance", out createdNew))
             {
                 if (!createdNew)
                 {
-                    MessageBox.Show("PredatorColdEco is already running in the system tray.", "PredatorColdEco", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("ChillControl is already running in the system tray.", "ChillControl", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 Application.EnableVisualStyles();
@@ -44,7 +44,7 @@ namespace PredatorColdEcoApp
 
     public class MainForm : Form
     {
-        private const string AppVersion = "0.0.9";
+        private const string AppVersion = "0.0.10";
 
         private static readonly Guid OverlayEfficiency = new Guid("961cc777-2547-4f9d-8174-7d86181b8a7a");
         private static readonly Guid OverlayBalanced   = new Guid("00000000-0000-0000-0000-000000000000");
@@ -148,13 +148,13 @@ namespace PredatorColdEcoApp
         public MainForm(bool startMinimized)
         {
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
-            _baseDir = File.Exists(Path.Combine(exeDir, "PredatorColdEco.ps1"))
-                ? exeDir
-                : Path.GetFullPath(Path.Combine(exeDir, ".."));
+            _baseDir = exeDir;
             _acBackupPath  = Path.Combine(_baseDir, "original_ac_backup.json");
             _dcBackupPath  = Path.Combine(_baseDir, "original_dc_backup.json");
             _appConfigPath = Path.Combine(_baseDir, "app_config.json");
-            _logPath       = Path.Combine(_baseDir, "PredatorColdEco.log");
+            _logPath       = Path.Combine(_baseDir, "ChillControl.log");
+
+            foreach (var oldP in Process.GetProcessesByName("PredatorColdEcoApp")) { try { oldP.Kill(); } catch { } }
 
             DetectHardware();
             LoadOrInitConfig();
@@ -319,11 +319,11 @@ namespace PredatorColdEcoApp
             ThreadPool.QueueUserWorkItem(_ => {
                 try
                 {
-                    string o = HardwareInterop.RunProcessOutput("schtasks.exe", "/Query /TN PredatorColdEcoWatcher /FO LIST");
-                    if (!o.Contains("PredatorColdEcoWatcher") && this.IsHandleCreated)
+                    string o = HardwareInterop.RunProcessOutput("schtasks.exe", "/Query /TN ChillControlWatcher /FO LIST");
+                    if (!o.Contains("ChillControlWatcher") && this.IsHandleCreated)
                     {
                         this.BeginInvoke((Action)(() => {
-                            var r = MessageBox.Show("Welcome to PredatorColdEco!\r\n\r\nWould you like to install the automatic Windows Logon task so PredatorColdEco starts silently in the system tray with no future UAC prompts?", "First-Time Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                            var r = MessageBox.Show("Welcome to ChillControl!\r\n\r\nWould you like to install the automatic Windows Logon task so ChillControl starts silently in the system tray with no future UAC prompts?", "First-Time Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                             if (r == DialogResult.Yes) InstallOrRemoveTask(true);
                         }));
                     }
@@ -339,7 +339,7 @@ namespace PredatorColdEcoApp
 
         private void BuildUI()
         {
-            this.Text = "PredatorColdEco v" + AppVersion + " (Alpha)  |  " + _modelName;
+            this.Text = "ChillControl v" + AppVersion + " (Alpha)  |  " + _modelName;
             this.AutoScaleMode = AutoScaleMode.Dpi;
             this.ClientSize = new Size(880, 760);
             this.MinimumSize = new Size(820, 700);
@@ -362,7 +362,7 @@ namespace PredatorColdEcoApp
             _header.RowStyles.Add(new RowStyle(SizeType.Percent, 58));
             _header.RowStyles.Add(new RowStyle(SizeType.Percent, 42));
 
-            _lblTitle = new Label { Text = "PREDATOR COLD ECO  v" + AppVersion, Font = new Font("Segoe UI Semibold", 13f), Dock = DockStyle.Fill, TextAlign = ContentAlignment.BottomLeft, AutoSize = true };
+            _lblTitle = new Label { Text = "CHILL CONTROL  v" + AppVersion, Font = new Font("Segoe UI Semibold", 13f), Dock = DockStyle.Fill, TextAlign = ContentAlignment.BottomLeft, AutoSize = true };
             _lblSub = new Label { Text = _modelName + "  •  " + _cpuName + "  •  " + _gpuName, Font = new Font("Segoe UI", 8.5f), Dock = DockStyle.Fill, TextAlign = ContentAlignment.TopLeft, AutoSize = true };
             _chkAutoSync = new CheckBox { Text = L10n.T("auto_sync"), Checked = _autoSync, Font = new Font("Segoe UI Semibold", 9.5f), AutoSize = true, Anchor = AnchorStyles.Right, Margin = new Padding(8, 10, 4, 0) };
             _chkAutoSync.CheckedChanged += (s, e) => {
@@ -788,9 +788,14 @@ namespace PredatorColdEcoApp
             {
                 string exe = Process.GetCurrentProcess().MainModule.FileName;
                 if (install)
-                    HardwareInterop.RunProcessOutput("schtasks.exe", "/Create /TN \"PredatorColdEcoWatcher\" /TR \"\\\"" + exe + "\\\" --minimized\" /SC ONLOGON /RL HIGHEST /F");
-                else
+                {
                     HardwareInterop.RunProcessOutput("schtasks.exe", "/Delete /TN \"PredatorColdEcoWatcher\" /F");
+                    HardwareInterop.RunProcessOutput("schtasks.exe", "/Create /TN \"ChillControlWatcher\" /TR \"\\\"" + exe + "\\\" --minimized\" /SC ONLOGON /RL HIGHEST /F");
+                }
+                else
+                {
+                    HardwareInterop.RunProcessOutput("schtasks.exe", "/Delete /TN \"ChillControlWatcher\" /F");
+                }
                 RefreshLogonTaskStatus();
                 _lblSettingsSaved.Text = install ? "Auto-Start Task Installed!" : "Auto-Start Task Removed!";
             }
@@ -803,7 +808,7 @@ namespace PredatorColdEcoApp
                 string status = "Not installed";
                 try
                 {
-                    string o = HardwareInterop.RunProcessOutput("schtasks.exe", "/Query /TN PredatorColdEcoWatcher /FO LIST");
+                    string o = HardwareInterop.RunProcessOutput("schtasks.exe", "/Query /TN ChillControlWatcher /FO LIST");
                     if (o.Contains("Running") || o.Contains("Ready")) status = "Active (Runs Automatically at Windows Logon)";
                 }
                 catch { }
@@ -817,13 +822,13 @@ namespace PredatorColdEcoApp
             p.RowStyles.Add(new RowStyle(SizeType.Absolute, 250));
             p.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            var card = CreateCard("ABOUT PREDATOR COLD ECO");
+            var card = CreateCard("ABOUT CHILL CONTROL");
             var tbl = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 6, Padding = new Padding(14, 6, 14, 6) };
             tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
             tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             for (int i = 0; i < 6; i++) tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 6f));
 
-            AddStatRow(tbl, "Application:", 0).Text = "PredatorColdEco  v" + AppVersion + " (Alpha)";
+            AddStatRow(tbl, "Application:", 0).Text = "ChillControl  v" + AppVersion + " (Alpha)";
             AddStatRow(tbl, "Created By:", 1).Text = "Rhys Hobbs-McClean";
 
             var lnk = new LinkLabel { Text = "atomfix@gmail.com", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI Semibold", 9.5f) };
@@ -845,6 +850,8 @@ namespace PredatorColdEcoApp
                 Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
                 BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.5f), Dock = DockStyle.Fill,
                 Text =
+                    "v0.0.10 (Alpha) - Rebranded to ChillControl, automatic cleanup of legacy PredatorColdEco\r\n" +
+                    "                 task/process on upgrade, standalone self-updater.\r\n" +
                     "v0.0.9 (Alpha) - Code audit & bugfixes (config sanitization, GDI icon leak fix, built-in\r\n" +
                     "                 backup creation, live language switching), rounded cards & accent header,\r\n" +
                     "                 first-run auto-start prompt & zero-BAT self-updater.\r\n" +
@@ -979,7 +986,7 @@ namespace PredatorColdEcoApp
 
         private void ExportProfiles()
         {
-            using (var dlg = new SaveFileDialog { Filter = "JSON Files|*.json", FileName = "PredatorColdEco_Profiles.json" })
+            using (var dlg = new SaveFileDialog { Filter = "JSON Files|*.json", FileName = "ChillControl_Profiles.json" })
             {
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
@@ -1175,7 +1182,7 @@ namespace PredatorColdEcoApp
             menu.Items.Add("Exit", null, (s, e) => { _running = false; _allowClose = true; _trayIcon.Visible = false; Application.Exit(); });
 
             _currentTrayIcon = CreateBadgeIcon(_theme.Accent, out _currentTrayHicon);
-            _trayIcon = new NotifyIcon { Icon = _currentTrayIcon, Text = "PredatorColdEco v" + AppVersion, ContextMenuStrip = menu, Visible = true };
+            _trayIcon = new NotifyIcon { Icon = _currentTrayIcon, Text = "ChillControl v" + AppVersion, ContextMenuStrip = menu, Visible = true };
             _trayIcon.DoubleClick += (s, e) => ShowDashboard();
         }
 
@@ -1254,9 +1261,9 @@ namespace PredatorColdEcoApp
             {
                 try
                 {
-                    // Zero-BAT Self-Updater: if PredatorColdEcoApp_new.exe is staged, swap & relaunch automatically
+                    // Zero-BAT Self-Updater: if ChillControl_new.exe is staged, swap & relaunch automatically
                     string curExe = Process.GetCurrentProcess().MainModule.FileName;
-                    string stagedExe = Path.Combine(Path.GetDirectoryName(curExe), "PredatorColdEcoApp_new.exe");
+                    string stagedExe = Path.Combine(Path.GetDirectoryName(curExe), "ChillControl_new.exe");
                     if (File.Exists(stagedExe) && new FileInfo(stagedExe).Length > 10000)
                     {
                         AppendLog("[Updater] Applying staged update and relaunching...");
@@ -1409,7 +1416,7 @@ namespace PredatorColdEcoApp
         private void ApplySnapshotToUI(TelemetrySnapshot s)
         {
             UpdateTrayBadge(s.FanStatus ?? 0);
-            string tip = string.Format("PredatorColdEco v{0}\n{1} | {2}\nGPU: {3}", AppVersion, s.ModeName, s.CpuTemp, s.GpuState);
+            string tip = string.Format("ChillControl v{0}\n{1} | {2}\nGPU: {3}", AppVersion, s.ModeName, s.CpuTemp, s.GpuState);
             _trayIcon.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
 
             if (_miniWidget != null && _miniWidget.Visible)

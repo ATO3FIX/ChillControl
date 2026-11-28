@@ -1,4 +1,4 @@
-# PredatorColdEco (`v0.0.9 Alpha`)
+# ChillControl (`v0.0.10 Alpha`)
 
 **Created by Rhys Hobbs-McClean** • Contact: `atomfix@gmail.com`
 
@@ -6,10 +6,10 @@ A lightweight, **driver-free** Windows power, thermal, and dGPU sleep control ut
 
 ---
 
-## Why PredatorColdEco?
+## Why ChillControl?
 Even in PredatorSense's **Quiet / Eco** mode while plugged in, Windows often leaves CPU Turbo Boost on *Aggressive*, keeps high Energy Performance Preference (EPP) on AC, and allows background apps to wake the discrete GPU—causing unnecessary heat and fan noise.
 
-**PredatorColdEco** syncs with your laptop's physical Mode button and applies clean, native Windows `powercfg` & WMI optimizations—with **zero vulnerable kernel drivers** (`WinRing0`-free) and **HVCI / Memory Integrity compatibility**.
+**ChillControl** syncs with your laptop's physical Mode button and applies clean, native Windows `powercfg` & WMI optimizations—with **zero vulnerable kernel drivers** (`WinRing0`-free) and **HVCI / Memory Integrity compatibility**.
 
 ---
 
@@ -25,12 +25,12 @@ Even in PredatorSense's **Quiet / Eco** mode while plugged in, Windows often lea
 ---
 
 ## Quick Start
-1. Download `PredatorColdEcoApp.exe` (or build from `App/*.cs` using .NET Framework `csc.exe`).
-2. Run `PredatorColdEcoApp.exe` (Administrator privileges are requested automatically).
+1. Download `ChillControl.exe` (or build from `App/*.cs` using .NET Framework `csc.exe`).
+2. Run `ChillControl.exe` (Administrator privileges are requested automatically).
 3. Accept the first-run prompt to enable automatic silent startup at Windows logon, or manage it anytime under **Settings → Install Auto-Start**.
 4. Double-click the system tray icon to open the dashboard.
 
 ## Building from Source
 ```powershell
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:PredatorColdEcoApp.exe /win32manifest:App\app.manifest /reference:System.Windows.Forms.dll,System.Drawing.dll,System.Management.dll,System.Web.Extensions.dll App\*.cs
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:ChillControl.exe /win32manifest:App\app.manifest /reference:System.Windows.Forms.dll,System.Drawing.dll,System.Management.dll,System.Web.Extensions.dll App\*.cs
 ```
