@@ -1,4 +1,6 @@
-# ChillControl (`v0.0.10 Alpha`)
+<p align="left"><img src="App/chillcontrol_logo.png" width="96" alt="ChillControl Logo" /></p>
+
+# ChillControl (`v0.0.11 Alpha`)
 
 **Created by Rhys Hobbs-McClean** • Contact: `atomfix@gmail.com`
 
@@ -32,5 +34,5 @@ Even in PredatorSense's **Quiet / Eco** mode while plugged in, Windows often lea
 
 ## Building from Source
 ```powershell
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:ChillControl.exe /win32manifest:App\app.manifest /reference:System.Windows.Forms.dll,System.Drawing.dll,System.Management.dll,System.Web.Extensions.dll App\*.cs
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:ChillControl.exe /win32manifest:App\app.manifest /win32icon:App\chillcontrol.ico /resource:App\chillcontrol_logo.png,chillcontrol_logo.png /reference:System.Windows.Forms.dll,System.Drawing.dll,System.Management.dll,System.Web.Extensions.dll App\*.cs
 ```

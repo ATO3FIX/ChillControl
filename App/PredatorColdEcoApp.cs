@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Management;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -44,7 +45,7 @@ namespace PredatorColdEcoApp
 
     public class MainForm : Form
     {
-        private const string AppVersion = "0.0.10";
+        private const string AppVersion = "0.0.11";
 
         private static readonly Guid OverlayEfficiency = new Guid("961cc777-2547-4f9d-8174-7d86181b8a7a");
         private static readonly Guid OverlayBalanced   = new Guid("00000000-0000-0000-0000-000000000000");
@@ -345,22 +346,38 @@ namespace PredatorColdEcoApp
             this.MinimumSize = new Size(820, 700);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.Font = new Font("Segoe UI", 9.5f);
-            this.Icon = CreateBadgeIcon(_theme.Accent);
+            try { this.Icon = Icon.ExtractAssociatedIcon(Process.GetCurrentProcess().MainModule.FileName); }
+            catch { this.Icon = CreateBadgeIcon(_theme.Accent); }
 
             _root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(14) };
             _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 78));
             _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
             _root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            _header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(16, 8, 12, 8), Margin = new Padding(0, 0, 0, 6) };
+            _header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Padding = new Padding(14, 8, 12, 8), Margin = new Padding(0, 0, 0, 6) };
             _header.Paint += (s, e) => {
                 using (var b = new SolidBrush(_theme.Accent)) e.Graphics.FillRectangle(b, 0, 0, 5, _header.Height);
                 using (var p = new Pen(_theme.BorderCol)) e.Graphics.DrawRectangle(p, 0, 0, _header.Width - 1, _header.Height - 1);
             };
+            _header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 56));
             _header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             _header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             _header.RowStyles.Add(new RowStyle(SizeType.Percent, 58));
             _header.RowStyles.Add(new RowStyle(SizeType.Percent, 42));
+
+            var logoBox = new PictureBox { Size = new Size(44, 44), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent, Margin = new Padding(0, 4, 10, 4), Anchor = AnchorStyles.Left };
+            try
+            {
+                using (var st = Assembly.GetExecutingAssembly().GetManifestResourceStream("chillcontrol_logo.png"))
+                {
+                    if (st != null)
+                    {
+                        using (var tmp = Image.FromStream(st))
+                            logoBox.Image = new Bitmap(tmp);
+                    }
+                }
+            }
+            catch { }
 
             _lblTitle = new Label { Text = "CHILL CONTROL  v" + AppVersion, Font = new Font("Segoe UI Semibold", 13f), Dock = DockStyle.Fill, TextAlign = ContentAlignment.BottomLeft, AutoSize = true };
             _lblSub = new Label { Text = _modelName + "  •  " + _cpuName + "  •  " + _gpuName, Font = new Font("Segoe UI", 8.5f), Dock = DockStyle.Fill, TextAlign = ContentAlignment.TopLeft, AutoSize = true };
@@ -371,9 +388,11 @@ namespace PredatorColdEcoApp
                 AppendLog(_autoSync ? "Auto-Sync ENABLED." : "Auto-Sync PAUSED (Manual Override active).");
                 if (_autoSync) { _lastAppliedKey = null; _forceRefresh = true; }
             };
-            _header.Controls.Add(_lblTitle, 0, 0);
-            _header.Controls.Add(_lblSub, 0, 1);
-            _header.Controls.Add(_chkAutoSync, 1, 0);
+            _header.Controls.Add(logoBox, 0, 0);
+            _header.SetRowSpan(logoBox, 2);
+            _header.Controls.Add(_lblTitle, 1, 0);
+            _header.Controls.Add(_lblSub, 1, 1);
+            _header.Controls.Add(_chkAutoSync, 2, 0);
             _header.SetRowSpan(_chkAutoSync, 2);
 
             _navBar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 1, Margin = new Padding(0, 0, 0, 8) };
@@ -850,6 +869,8 @@ namespace PredatorColdEcoApp
                 Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
                 BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.5f), Dock = DockStyle.Fill,
                 Text =
+                    "v0.0.11 (Alpha) - Added official ChillControl interlocking CC Frost Dial app icon (.ico)\r\n" +
+                    "                 and embedded header logo.\r\n" +
                     "v0.0.10 (Alpha) - Rebranded to ChillControl, automatic cleanup of legacy PredatorColdEco\r\n" +
                     "                 task/process on upgrade, standalone self-updater.\r\n" +
                     "v0.0.9 (Alpha) - Code audit & bugfixes (config sanitization, GDI icon leak fix, built-in\r\n" +
