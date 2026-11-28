@@ -164,10 +164,34 @@ namespace PredatorColdEcoApp
             }
         }
 
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        public static extern bool DestroyIcon(IntPtr handle);
+
         public static void RunPowerCfg(string args)
         {
             var psi = new ProcessStartInfo("powercfg.exe", args) { CreateNoWindow = true, UseShellExecute = false };
             using (var p = Process.Start(psi)) { p.WaitForExit(3000); }
+        }
+
+        public static void SetMonitorBrightness(int pct)
+        {
+            try
+            {
+                int clamped = Math.Max(10, Math.Min(100, pct));
+                using (var s = new ManagementObjectSearcher(@"root\wmi", "SELECT * FROM WmiMonitorBrightnessMethods"))
+                    foreach (ManagementObject o in s.Get())
+                        o.InvokeMethod("WmiSetBrightness", new object[] { (uint)1, (byte)clamped });
+            }
+            catch { }
+        }
+
+        public static void LaunchPredatorSense()
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", "shell:AppsFolder\\ULICTekInc.PredatorSenseforNotebook_nt9dgb7efx6bt!App") { UseShellExecute = true });
+            }
+            catch { }
         }
     }
 }

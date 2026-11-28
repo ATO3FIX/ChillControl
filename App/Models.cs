@@ -17,10 +17,16 @@ namespace PredatorColdEcoApp
         public int MinCores = 10;
         public int MaxCores = 100;
         public int IncThreshold = 30;
+        public int DecThreshold = 10;
+        public int ParkLatencyMs = 10;
         public int CoolingPolicy = 1;
         public int PcieAspm = 2;
         public int NvmeIdleMs = 200;
+        public int NvmeSecIdleMs = 2000;
         public int DeviceIdle = 0;
+        public int WifiPowerSave = 0;
+        public int UsbSuspend = 1;
+        public int BrightnessPct = 75;
     }
 
     public class AppRule
@@ -37,6 +43,9 @@ namespace PredatorColdEcoApp
         public string Theme = "PredatorCyan";
         public string Language = "auto";
         public bool AutoRefreshRate = false;
+        public bool AutoBrightness = false;
+        public bool BatteryChargeAlerts = true;
+        public bool AutoClosePredatorSense = false;
         public bool WakeGuardAlert = false;
         public bool EnableHwinfoShm = true;
         public List<AppRule> AppRules = new List<AppRule>();

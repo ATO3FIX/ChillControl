@@ -44,7 +44,7 @@ namespace PredatorColdEcoApp
 
     public class MainForm : Form
     {
-        private const string AppVersion = "0.0.7";
+        private const string AppVersion = "0.0.9";
 
         private static readonly Guid OverlayEfficiency = new Guid("961cc777-2547-4f9d-8174-7d86181b8a7a");
         private static readonly Guid OverlayBalanced   = new Guid("00000000-0000-0000-0000-000000000000");
@@ -55,6 +55,7 @@ namespace PredatorColdEcoApp
         private const string SubPcie = "501a4d13-42af-4429-9fd1-a8218c268e20";
         private const string SubNone = "fea3413e-7e05-4911-9a71-700331f1c294";
         private const string SubWifi = "19cbb8fa-5279-450e-9fac-8a3d5fedd0c1";
+        private const string SubUsb  = "2a737441-1930-4402-8d77-b2bebba308a3";
         private const string QaSettingsPath = @"C:\ProgramData\Acer\QA\settings.json";
 
         private string _schemeGuid = "381b4222-f694-41f0-9685-ff5bb260df2e";
@@ -76,6 +77,8 @@ namespace PredatorColdEcoApp
         private AppConfig _config;
         private ThemePalette _theme;
         private NotifyIcon _trayIcon;
+        private Icon _currentTrayIcon;
+        private IntPtr _currentTrayHicon = IntPtr.Zero;
         private MiniWidgetForm _miniWidget;
         private Thread _workerThread;
         private volatile bool _running = true;
@@ -83,7 +86,7 @@ namespace PredatorColdEcoApp
         private volatile bool _autoSync = true;
         private volatile bool _forceRefresh = true;
         private string _lastAppliedKey = null;
-        private int _currentTrayMode = 0;
+        private int _currentTrayMode = -999;
 
         // Caches
         private string _cachedGpuState = "Checking...";
@@ -94,6 +97,9 @@ namespace PredatorColdEcoApp
         private string _cachedBatHealth = "...";
         private DateTime _lastBatHealthCheck = DateTime.MinValue;
         private bool _wakeAlertSent = false;
+        private bool _bat80AlertSent = false;
+        private bool _bat20AlertSent = false;
+        private DateTime _psOpenedAt = DateTime.MinValue;
 
         // Session stats (#12)
         private int _statTotalSamples = 0;
@@ -124,8 +130,8 @@ namespace PredatorColdEcoApp
         private NumericUpDown _numCustPMax, _numCustEMax, _numCustEpp;
         private Panel _pnlBasicFields, _pnlExpertFields;
         private Button _btnTabBasic, _btnTabExpert;
-        private NumericUpDown _numExpBoostPol, _numExpMinCores, _numExpMaxCores, _numExpIncThresh, _numExpNvmeIdle;
-        private ComboBox _cmbExpCooling, _cmbExpAspm, _cmbExpDevIdle;
+        private NumericUpDown _numExpBoostPol, _numExpMinCores, _numExpMaxCores, _numExpIncThresh, _numExpDecThresh, _numExpParkLat, _numExpNvmeIdle, _numExpNvmeSecIdle, _numExpBright;
+        private ComboBox _cmbExpCooling, _cmbExpAspm, _cmbExpDevIdle, _cmbExpWifi, _cmbExpUsb;
         private Label _lblCustSaved;
 
         // App Rules Tab (#5)
@@ -136,7 +142,7 @@ namespace PredatorColdEcoApp
         // Settings Tab (#1, #2, #6, #7, #8, #9)
         private NumericUpDown _numPollSec;
         private ComboBox _cmbTheme, _cmbLanguage;
-        private CheckBox _chkOptBattery, _chkAutoSyncBoot, _chkAutoRefresh, _chkWakeAlert, _chkHwinfoShm;
+        private CheckBox _chkOptBattery, _chkAutoSyncBoot, _chkAutoRefresh, _chkAutoBright, _chkBatAlerts, _chkAutoClosePs, _chkWakeAlert, _chkHwinfoShm;
         private Label _lblSettingsSaved, _lblLogonStatus;
 
         public MainForm(bool startMinimized)
@@ -152,13 +158,17 @@ namespace PredatorColdEcoApp
 
             DetectHardware();
             LoadOrInitConfig();
+            EnsureBackupsExist();
             _autoSync = _config.AutoSyncOnStart;
             _theme = ThemePalette.Get(_config.Theme);
             L10n.SetLanguage(_config.Language);
 
+            this.DoubleBuffered = true;
             BuildUI();
             BuildTray();
             ApplyThemeToForm();
+
+            if (!startMinimized) CheckFirstRunLogonTask();
 
             _workerThread = new Thread(BackgroundLoop) { IsBackground = true };
             _workerThread.Start();
@@ -242,11 +252,11 @@ namespace PredatorColdEcoApp
         private AppConfig CreateDefaultConfig()
         {
             var defaults = new AppConfig();
-            defaults.Presets["2"]  = new ModePreset { Name = "Quiet (Cold Eco)", BoostMode = 0, PMaxMhz = 2400, EMaxMhz = 2000, SchedPolicy = 4, Epp = 70, Overlay = "Efficiency", BoostPolicy = 40, MinCores = 10, MaxCores = 100, IncThreshold = 90, CoolingPolicy = 0, PcieAspm = 2, NvmeIdleMs = 100, DeviceIdle = 1 };
-            defaults.Presets["0"]  = new ModePreset { Name = "Balanced (Cool Daily)", BoostMode = 3, PMaxMhz = 4000, EMaxMhz = 3400, SchedPolicy = 5, Epp = 40, Overlay = "Balanced", BoostPolicy = 60, MinCores = 20, MaxCores = 100, IncThreshold = 40, CoolingPolicy = 1, PcieAspm = 2, NvmeIdleMs = 200, DeviceIdle = 0 };
-            defaults.Presets["3"]  = new ModePreset { Name = "Performance (Cool Gaming)", BoostMode = 1, PMaxMhz = 4500, EMaxMhz = 3900, SchedPolicy = 2, Epp = 15, Overlay = "Balanced", BoostPolicy = 80, MinCores = 50, MaxCores = 100, IncThreshold = 20, CoolingPolicy = 1, PcieAspm = 1, NvmeIdleMs = 200, DeviceIdle = 0 };
-            defaults.Presets["4"]  = new ModePreset { Name = "Turbo (Full Uncapped)", BoostMode = 2, PMaxMhz = 0, EMaxMhz = 0, SchedPolicy = 2, Epp = 0, Overlay = "Performance", BoostPolicy = 100, MinCores = 100, MaxCores = 100, IncThreshold = 10, CoolingPolicy = 1, PcieAspm = 0, NvmeIdleMs = 500, DeviceIdle = 0 };
-            defaults.Presets["DC"] = new ModePreset { Name = "Eco (Battery)", BoostMode = 0, PMaxMhz = 2200, EMaxMhz = 1800, SchedPolicy = 4, Epp = 80, Overlay = "Efficiency", BoostPolicy = 30, MinCores = 10, MaxCores = 100, IncThreshold = 90, CoolingPolicy = 0, PcieAspm = 2, NvmeIdleMs = 100, DeviceIdle = 1 };
+            defaults.Presets["2"]  = new ModePreset { Name = "Quiet (Cold Eco)", BoostMode = 0, PMaxMhz = 2400, EMaxMhz = 2000, SchedPolicy = 4, Epp = 70, Overlay = "Efficiency", BoostPolicy = 40, MinCores = 10, MaxCores = 100, IncThreshold = 90, DecThreshold = 30, ParkLatencyMs = 1000, CoolingPolicy = 0, PcieAspm = 2, NvmeIdleMs = 100, NvmeSecIdleMs = 1000, DeviceIdle = 1, WifiPowerSave = 2, UsbSuspend = 1, BrightnessPct = 45 };
+            defaults.Presets["0"]  = new ModePreset { Name = "Balanced (Cool Daily)", BoostMode = 3, PMaxMhz = 4000, EMaxMhz = 3400, SchedPolicy = 5, Epp = 40, Overlay = "Balanced", BoostPolicy = 60, MinCores = 20, MaxCores = 100, IncThreshold = 40, DecThreshold = 15, ParkLatencyMs = 100, CoolingPolicy = 1, PcieAspm = 2, NvmeIdleMs = 200, NvmeSecIdleMs = 2000, DeviceIdle = 0, WifiPowerSave = 1, UsbSuspend = 1, BrightnessPct = 75 };
+            defaults.Presets["3"]  = new ModePreset { Name = "Performance (Cool Gaming)", BoostMode = 1, PMaxMhz = 4500, EMaxMhz = 3900, SchedPolicy = 2, Epp = 15, Overlay = "Balanced", BoostPolicy = 80, MinCores = 50, MaxCores = 100, IncThreshold = 20, DecThreshold = 10, ParkLatencyMs = 10, CoolingPolicy = 1, PcieAspm = 1, NvmeIdleMs = 200, NvmeSecIdleMs = 2000, DeviceIdle = 0, WifiPowerSave = 0, UsbSuspend = 0, BrightnessPct = 90 };
+            defaults.Presets["4"]  = new ModePreset { Name = "Turbo (Full Uncapped)", BoostMode = 2, PMaxMhz = 0, EMaxMhz = 0, SchedPolicy = 2, Epp = 0, Overlay = "Performance", BoostPolicy = 100, MinCores = 100, MaxCores = 100, IncThreshold = 10, DecThreshold = 5, ParkLatencyMs = 10, CoolingPolicy = 1, PcieAspm = 0, NvmeIdleMs = 500, NvmeSecIdleMs = 2000, DeviceIdle = 0, WifiPowerSave = 0, UsbSuspend = 0, BrightnessPct = 100 };
+            defaults.Presets["DC"] = new ModePreset { Name = "Eco (Battery)", BoostMode = 0, PMaxMhz = 2200, EMaxMhz = 1800, SchedPolicy = 4, Epp = 80, Overlay = "Efficiency", BoostPolicy = 30, MinCores = 10, MaxCores = 100, IncThreshold = 90, DecThreshold = 30, ParkLatencyMs = 1000, CoolingPolicy = 0, PcieAspm = 2, NvmeIdleMs = 100, NvmeSecIdleMs = 1000, DeviceIdle = 1, WifiPowerSave = 3, UsbSuspend = 1, BrightnessPct = 40 };
             return defaults;
         }
 
@@ -260,6 +270,15 @@ namespace PredatorColdEcoApp
                     if (loaded != null && loaded.Presets != null && loaded.Presets.Count >= 4)
                     {
                         if (loaded.AppRules == null) loaded.AppRules = new List<AppRule>();
+                        foreach (var pr in loaded.Presets.Values)
+                        {
+                            if (pr.NvmeIdleMs < 50) pr.NvmeIdleMs = 200;
+                            if (pr.NvmeSecIdleMs < 50) pr.NvmeSecIdleMs = 2000;
+                            if (pr.BrightnessPct < 10) pr.BrightnessPct = 75;
+                            if (pr.MaxCores < 10) pr.MaxCores = 100;
+                            if (pr.IncThreshold < 5) pr.IncThreshold = 30;
+                            if (pr.DecThreshold < 5) pr.DecThreshold = 10;
+                        }
                         _config = loaded;
                         return;
                     }
@@ -268,6 +287,49 @@ namespace PredatorColdEcoApp
             }
             _config = CreateDefaultConfig();
             SaveConfig();
+        }
+
+        private void EnsureBackupsExist()
+        {
+            if (File.Exists(_acBackupPath) && File.Exists(_dcBackupPath)) return;
+            ThreadPool.QueueUserWorkItem(_ => {
+                try
+                {
+                    string procDump = HardwareInterop.RunProcessOutput("powercfg.exe", "/qh " + _schemeGuid + " " + SubProc);
+                    string[] guids = { "be337238-0d82-4146-a960-4f3749d470c7", "75b0ae3f-bce0-45a7-8c89-c9611c25e100", "75b0ae3f-bce0-45a7-8c89-c9611c25e101", "93b8b6dc-0698-4d1c-9ee4-0644e900c85d", "36687f9e-e3a5-4dbf-b1dc-15eb381c6863" };
+                    if (!File.Exists(_acBackupPath))
+                    {
+                        var ac = new Dictionary<string, object>();
+                        foreach (string g in guids) { int? v = ParsePowerValue(procDump, g, true); if (v.HasValue) ac[SubProc + "|" + g] = v.Value; }
+                        File.WriteAllText(_acBackupPath, new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "Settings", ac } }));
+                    }
+                    if (!File.Exists(_dcBackupPath))
+                    {
+                        var dc = new Dictionary<string, object>();
+                        foreach (string g in guids) { int? v = ParsePowerValue(procDump, g, false); if (v.HasValue) dc[SubProc + "|" + g] = v.Value; }
+                        File.WriteAllText(_dcBackupPath, new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "Settings", dc } }));
+                    }
+                }
+                catch { }
+            });
+        }
+
+        private void CheckFirstRunLogonTask()
+        {
+            ThreadPool.QueueUserWorkItem(_ => {
+                try
+                {
+                    string o = HardwareInterop.RunProcessOutput("schtasks.exe", "/Query /TN PredatorColdEcoWatcher /FO LIST");
+                    if (!o.Contains("PredatorColdEcoWatcher") && this.IsHandleCreated)
+                    {
+                        this.BeginInvoke((Action)(() => {
+                            var r = MessageBox.Show("Welcome to PredatorColdEco!\r\n\r\nWould you like to install the automatic Windows Logon task so PredatorColdEco starts silently in the system tray with no future UAC prompts?", "First-Time Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                            if (r == DialogResult.Yes) InstallOrRemoveTask(true);
+                        }));
+                    }
+                }
+                catch { }
+            });
         }
 
         private void SaveConfig()
@@ -290,7 +352,11 @@ namespace PredatorColdEcoApp
             _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
             _root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            _header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(0, 0, 0, 6) };
+            _header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(16, 8, 12, 8), Margin = new Padding(0, 0, 0, 6) };
+            _header.Paint += (s, e) => {
+                using (var b = new SolidBrush(_theme.Accent)) e.Graphics.FillRectangle(b, 0, 0, 5, _header.Height);
+                using (var p = new Pen(_theme.BorderCol)) e.Graphics.DrawRectangle(p, 0, 0, _header.Width - 1, _header.Height - 1);
+            };
             _header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             _header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             _header.RowStyles.Add(new RowStyle(SizeType.Percent, 58));
@@ -420,8 +486,8 @@ namespace PredatorColdEcoApp
             tbl.BringToFront();
 
             var ctrlCard = CreateCard(L10n.T("card_ctrl"));
-            var btnPanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1, Padding = new Padding(4) };
-            for (int i = 0; i < 6; i++) btnPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 6f));
+            var btnPanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 7, RowCount = 1, Padding = new Padding(4) };
+            for (int i = 0; i < 7; i++) btnPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 7f));
             btnPanel.Controls.Add(MakeBtn(L10n.T("btn_eco"), _theme.Accent, (s, e) => ForceMode(2)), 0, 0);
             btnPanel.Controls.Add(MakeBtn(L10n.T("btn_daily"), Color.FromArgb(88, 166, 255), (s, e) => ForceMode(0)), 1, 0);
             btnPanel.Controls.Add(MakeBtn(L10n.T("btn_game"), _theme.AmberWarn, (s, e) => ForceMode(3)), 2, 0);
@@ -431,6 +497,11 @@ namespace PredatorColdEcoApp
                 ThreadPool.QueueUserWorkItem(_ => { RestoreAllDefaults(); _forceRefresh = true; });
             }), 4, 0);
             btnPanel.Controls.Add(MakeBtn(L10n.T("btn_widget"), _theme.GreenOk, (s, e) => ToggleMiniWidget()), 5, 0);
+            btnPanel.Controls.Add(MakeBtn("PredatorSense", _theme.Accent, (s, e) => {
+                _psOpenedAt = DateTime.UtcNow;
+                HardwareInterop.LaunchPredatorSense();
+                AppendLog("[UI] Launched PredatorSense.");
+            }), 6, 0);
             ctrlCard.Controls.Add(btnPanel);
             btnPanel.BringToFront();
 
@@ -496,29 +567,41 @@ namespace PredatorColdEcoApp
             AddFormRow(tblBasic, "Windows Power Overlay:", _cmbCustOverlay, 5);
             _pnlBasicFields.Controls.Add(tblBasic);
 
-            _pnlExpertFields = new Panel { Dock = DockStyle.Fill, Visible = false };
-            var tblExp = new TableLayoutPanel { Dock = DockStyle.Top, Height = 360, ColumnCount = 2, RowCount = 8, Padding = new Padding(12, 8, 12, 8) };
-            tblExp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 250));
+            _pnlExpertFields = new Panel { Dock = DockStyle.Fill, Visible = false, AutoScroll = true };
+            var tblExp = new TableLayoutPanel { Dock = DockStyle.Top, Height = 510, ColumnCount = 2, RowCount = 14, Padding = new Padding(12, 8, 12, 8) };
+            tblExp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 260));
             tblExp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 8; i++) tblExp.RowStyles.Add(new RowStyle(SizeType.Percent, 12.5f));
+            for (int i = 0; i < 14; i++) tblExp.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 14f));
 
-            _numExpBoostPol  = MakeDarkNum(0, 100, 5);
-            _numExpMinCores  = MakeDarkNum(0, 100, 5);
-            _numExpMaxCores  = MakeDarkNum(10, 100, 10);
-            _numExpIncThresh = MakeDarkNum(5, 100, 5);
-            _cmbExpCooling   = MakeDarkCombo(new[] { "0 - Passive (Quiet / Cool First)", "1 - Active (Fan First)" });
-            _cmbExpAspm      = MakeDarkCombo(new[] { "0 - Off", "1 - Moderate Power Savings", "2 - Maximum Power Savings" });
-            _numExpNvmeIdle  = MakeDarkNum(50, 5000, 50);
-            _cmbExpDevIdle   = MakeDarkCombo(new[] { "0 - Performance", "1 - Power Saving" });
+            _numExpBoostPol    = MakeDarkNum(0, 100, 5);
+            _numExpMinCores    = MakeDarkNum(0, 100, 5);
+            _numExpMaxCores    = MakeDarkNum(10, 100, 10);
+            _numExpIncThresh   = MakeDarkNum(5, 100, 5);
+            _numExpDecThresh   = MakeDarkNum(5, 100, 5);
+            _numExpParkLat     = MakeDarkNum(0, 5000, 10);
+            _cmbExpCooling     = MakeDarkCombo(new[] { "0 - Passive (Quiet / Cool First)", "1 - Active (Fan First)" });
+            _cmbExpAspm        = MakeDarkCombo(new[] { "0 - Off", "1 - Moderate Power Savings", "2 - Maximum Power Savings" });
+            _numExpNvmeIdle    = MakeDarkNum(50, 5000, 50);
+            _numExpNvmeSecIdle = MakeDarkNum(50, 5000, 100);
+            _cmbExpWifi        = MakeDarkCombo(new[] { "0 - Max Performance", "1 - Low Power Saving", "2 - Medium Power Saving", "3 - Max Power Saving" });
+            _cmbExpUsb         = MakeDarkCombo(new[] { "0 - Disabled", "1 - Enabled (Power Saving)" });
+            _cmbExpDevIdle     = MakeDarkCombo(new[] { "0 - Performance", "1 - Power Saving" });
+            _numExpBright      = MakeDarkNum(10, 100, 5);
 
             AddFormRow(tblExp, "CPU Boost Policy (%):", _numExpBoostPol, 0);
             AddFormRow(tblExp, "Min Unparked Cores (%):", _numExpMinCores, 1);
             AddFormRow(tblExp, "Max Active Cores (%):", _numExpMaxCores, 2);
             AddFormRow(tblExp, "Perf Increase Threshold (%):", _numExpIncThresh, 3);
-            AddFormRow(tblExp, "System Cooling Policy:", _cmbExpCooling, 4);
-            AddFormRow(tblExp, "PCIe Link State (ASPM):", _cmbExpAspm, 5);
-            AddFormRow(tblExp, "Primary NVMe Idle (ms):", _numExpNvmeIdle, 6);
-            AddFormRow(tblExp, "Device Idle Policy:", _cmbExpDevIdle, 7);
+            AddFormRow(tblExp, "Perf Decrease Threshold (%):", _numExpDecThresh, 4);
+            AddFormRow(tblExp, "Core Park Soft Latency (ms):", _numExpParkLat, 5);
+            AddFormRow(tblExp, "System Cooling Policy:", _cmbExpCooling, 6);
+            AddFormRow(tblExp, "PCIe Link State (ASPM):", _cmbExpAspm, 7);
+            AddFormRow(tblExp, "Primary NVMe Idle (ms):", _numExpNvmeIdle, 8);
+            AddFormRow(tblExp, "Secondary NVMe Idle (ms):", _numExpNvmeSecIdle, 9);
+            AddFormRow(tblExp, "Wi-Fi Power Saving:", _cmbExpWifi, 10);
+            AddFormRow(tblExp, "USB Selective Suspend:", _cmbExpUsb, 11);
+            AddFormRow(tblExp, "Device Idle Policy:", _cmbExpDevIdle, 12);
+            AddFormRow(tblExp, "Auto Screen Brightness (%):", _numExpBright, 13);
             _pnlExpertFields.Controls.Add(tblExp);
 
             // Bottom Save + Export/Import/Reset bar (#10)
@@ -612,15 +695,15 @@ namespace PredatorColdEcoApp
 
         private Panel BuildSettingsPage()
         {
-            var p = new Panel { Dock = DockStyle.Fill };
+            var p = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             var card = CreateCard("APP CONFIGURATION, THEME, LANGUAGE & STARTUP");
             card.Dock = DockStyle.Top;
-            card.Height = 470;
+            card.Height = 560;
 
-            var tbl = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 10, Padding = new Padding(12, 8, 12, 8) };
+            var tbl = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 13, Padding = new Padding(12, 8, 12, 8) };
             tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 260));
             tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 10; i++) tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 10f));
+            for (int i = 0; i < 13; i++) tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 13f));
 
             _cmbTheme = MakeDarkCombo(new[] { "PredatorCyan", "PredatorCrimson", "EmeraldEco", "CleanLight", "HighContrast" });
             _cmbTheme.SelectedItem = _config.Theme;
@@ -633,22 +716,28 @@ namespace PredatorColdEcoApp
             _numPollSec = MakeDarkNum(1, 30, 1);
             _numPollSec.Value = Math.Max(1, Math.Min(30, _config.PollIntervalSec));
 
-            _chkOptBattery   = new CheckBox { Text = "Optimize Battery Eco Mode (FanStatus=5 on DC)", Checked = _config.OptimizeBatteryEco, Dock = DockStyle.Fill };
-            _chkAutoSyncBoot = new CheckBox { Text = "Enable Auto-Sync on App Launch", Checked = _config.AutoSyncOnStart, Dock = DockStyle.Fill };
-            _chkAutoRefresh  = new CheckBox { Text = "Auto Refresh Rate (60 Hz Eco <-> " + _maxRefreshHz + " Hz Gaming/Turbo)", Checked = _config.AutoRefreshRate, Dock = DockStyle.Fill };
-            _chkWakeAlert    = new CheckBox { Text = "Notify when background app wakes dGPU in Cold Eco", Checked = _config.WakeGuardAlert, Dock = DockStyle.Fill };
-            _chkHwinfoShm    = new CheckBox { Text = "Read HWiNFO64 Shared Memory if running (zero drivers)", Checked = _config.EnableHwinfoShm, Dock = DockStyle.Fill };
-            _lblLogonStatus  = new Label { Text = "Checking...", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+            _chkOptBattery    = new CheckBox { Text = "Optimize Battery Eco Mode (FanStatus=5 on DC)", Checked = _config.OptimizeBatteryEco, Dock = DockStyle.Fill };
+            _chkAutoSyncBoot  = new CheckBox { Text = "Enable Auto-Sync on App Launch", Checked = _config.AutoSyncOnStart, Dock = DockStyle.Fill };
+            _chkAutoRefresh   = new CheckBox { Text = "Auto Refresh Rate (60 Hz Eco <-> " + _maxRefreshHz + " Hz Gaming/Turbo)", Checked = _config.AutoRefreshRate, Dock = DockStyle.Fill };
+            _chkAutoBright    = new CheckBox { Text = "Auto Screen Brightness per Profile (WMI)", Checked = _config.AutoBrightness, Dock = DockStyle.Fill };
+            _chkBatAlerts     = new CheckBox { Text = "Battery Charge Alerts (80% Full / 20% Low)", Checked = _config.BatteryChargeAlerts, Dock = DockStyle.Fill };
+            _chkAutoClosePs   = new CheckBox { Text = "Auto-close PredatorSense UI 60s after quick-launch (saves dGPU)", Checked = _config.AutoClosePredatorSense, Dock = DockStyle.Fill };
+            _chkWakeAlert     = new CheckBox { Text = "Notify when background app wakes dGPU in Cold Eco", Checked = _config.WakeGuardAlert, Dock = DockStyle.Fill };
+            _chkHwinfoShm     = new CheckBox { Text = "Read HWiNFO64 Shared Memory if running (zero drivers)", Checked = _config.EnableHwinfoShm, Dock = DockStyle.Fill };
+            _lblLogonStatus   = new Label { Text = "Checking...", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
 
             AddFormRow(tbl, "App Theme:", _cmbTheme, 0);
-            AddFormRow(tbl, "Language (restart to apply full):", _cmbLanguage, 1);
+            AddFormRow(tbl, "Language (reopen to apply):", _cmbLanguage, 1);
             AddFormRow(tbl, "Polling Interval (seconds):", _numPollSec, 2);
             AddFormRow(tbl, "Battery Eco Tuning:", _chkOptBattery, 3);
             AddFormRow(tbl, "Startup Auto-Sync:", _chkAutoSyncBoot, 4);
             AddFormRow(tbl, "Display Refresh Rate:", _chkAutoRefresh, 5);
-            AddFormRow(tbl, "dGPU Wake Guard:", _chkWakeAlert, 6);
-            AddFormRow(tbl, "HWiNFO64 Integration:", _chkHwinfoShm, 7);
-            AddFormRow(tbl, "Windows Logon Task:", _lblLogonStatus, 8);
+            AddFormRow(tbl, "Screen Brightness:", _chkAutoBright, 6);
+            AddFormRow(tbl, "Battery Alerts:", _chkBatAlerts, 7);
+            AddFormRow(tbl, "PredatorSense Helper:", _chkAutoClosePs, 8);
+            AddFormRow(tbl, "dGPU Wake Guard:", _chkWakeAlert, 9);
+            AddFormRow(tbl, "HWiNFO64 Integration:", _chkHwinfoShm, 10);
+            AddFormRow(tbl, "Windows Logon Task:", _lblLogonStatus, 11);
 
             var btnRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight };
             var btnSave = MakeBtn(L10n.T("btn_save"), _theme.Accent, (s, e) => {
@@ -658,13 +747,17 @@ namespace PredatorColdEcoApp
                 _config.OptimizeBatteryEco = _chkOptBattery.Checked;
                 _config.AutoSyncOnStart = _chkAutoSyncBoot.Checked;
                 _config.AutoRefreshRate = _chkAutoRefresh.Checked;
+                _config.AutoBrightness = _chkAutoBright.Checked;
+                _config.BatteryChargeAlerts = _chkBatAlerts.Checked;
+                _config.AutoClosePredatorSense = _chkAutoClosePs.Checked;
                 _config.WakeGuardAlert = _chkWakeAlert.Checked;
                 _config.EnableHwinfoShm = _chkHwinfoShm.Checked;
                 SaveConfig();
                 _theme = ThemePalette.Get(_config.Theme);
-                ApplyThemeToForm();
                 L10n.SetLanguage(_config.Language);
-                _lblSettingsSaved.Text = "Saved! (Reopen window if language changed)";
+                ApplyThemeToForm();
+                RefreshLocalizedTexts();
+                _lblSettingsSaved.Text = "Saved & applied!";
                 AppendLog("[Settings] Saved theme=" + _config.Theme + ", lang=" + _config.Language);
             });
             btnSave.Dock = DockStyle.None; btnSave.Size = new Size(135, 32);
@@ -680,8 +773,8 @@ namespace PredatorColdEcoApp
 
             _lblSettingsSaved = new Label { Text = "", ForeColor = _theme.GreenOk, AutoSize = true, Margin = new Padding(8, 8, 0, 0) };
             btnRow.Controls.AddRange(new Control[] { btnSave, btnInstallTask, btnRemoveTask, btnClearLog, _lblSettingsSaved });
-            tbl.Controls.Add(new Label(), 0, 9);
-            tbl.Controls.Add(btnRow, 1, 9);
+            tbl.Controls.Add(new Label(), 0, 12);
+            tbl.Controls.Add(btnRow, 1, 12);
 
             card.Controls.Add(tbl);
             tbl.BringToFront();
@@ -752,7 +845,13 @@ namespace PredatorColdEcoApp
                 Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
                 BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.5f), Dock = DockStyle.Fill,
                 Text =
-                    "v0.0.7 (Alpha) - All-in-one Alpha release: 5 Selectable Themes, 9 Languages, Color-Coded\r\n" +
+                    "v0.0.9 (Alpha) - Code audit & bugfixes (config sanitization, GDI icon leak fix, built-in\r\n" +
+                    "                 backup creation, live language switching), rounded cards & accent header,\r\n" +
+                    "                 first-run auto-start prompt & zero-BAT self-updater.\r\n" +
+                    "v0.0.8 (Alpha) - Expanded Custom->Expert tab (14 knobs: Decrease Threshold, Core Park\r\n" +
+                    "                 Latency, Secondary NVMe, Wi-Fi Power, USB Suspend, Auto Brightness),\r\n" +
+                    "                 80%/20% Battery Charge Alerts, PredatorSense Quick-Launch & Auto-Close.\r\n" +
+                    "v0.0.7 (Alpha) - All-in-one Alpha release: 5 Themes, 9 Languages, Color-Coded Tray Icon,\r\n" +
                     "                 Tray Icon & Rich Tooltip, Mini-Widget Mode, Per-App Auto-Switcher,\r\n" +
                     "                 dGPU Wake Guard, Auto Refresh Rate (60Hz<->Max), HWiNFO64 Shared Mem,\r\n" +
                     "                 Built-In Logon Task Installer, Profile Export/Import/Reset, Battery\r\n" +
@@ -787,6 +886,9 @@ namespace PredatorColdEcoApp
             _chkOptBattery.ForeColor = _theme.TextMain;
             _chkAutoSyncBoot.ForeColor = _theme.TextMain;
             _chkAutoRefresh.ForeColor = _theme.TextMain;
+            _chkAutoBright.ForeColor = _theme.TextMain;
+            _chkBatAlerts.ForeColor = _theme.TextMain;
+            _chkAutoClosePs.ForeColor = _theme.TextMain;
             _chkWakeAlert.ForeColor = _theme.TextMain;
             _chkHwinfoShm.ForeColor = _theme.TextMain;
             _lblLogonStatus.ForeColor = _theme.Accent;
@@ -827,14 +929,20 @@ namespace PredatorColdEcoApp
             _cmbCustSched.SelectedIndex = (pr.SchedPolicy == 2) ? 0 : (pr.SchedPolicy == 4 ? 1 : 2);
             _numCustEpp.Value = Math.Max(0, Math.Min(100, pr.Epp));
             _cmbCustOverlay.SelectedIndex = (pr.Overlay == "Efficiency") ? 0 : (pr.Overlay == "Performance" ? 2 : 1);
-            _numExpBoostPol.Value  = Math.Max(0, Math.Min(100, pr.BoostPolicy));
-            _numExpMinCores.Value  = Math.Max(0, Math.Min(100, pr.MinCores));
-            _numExpMaxCores.Value  = Math.Max(10, Math.Min(100, pr.MaxCores));
-            _numExpIncThresh.Value = Math.Max(5, Math.Min(100, pr.IncThreshold));
+            _numExpBoostPol.Value    = Math.Max(0, Math.Min(100, pr.BoostPolicy));
+            _numExpMinCores.Value    = Math.Max(0, Math.Min(100, pr.MinCores));
+            _numExpMaxCores.Value    = Math.Max(10, Math.Min(100, pr.MaxCores));
+            _numExpIncThresh.Value   = Math.Max(5, Math.Min(100, pr.IncThreshold));
+            _numExpDecThresh.Value   = Math.Max(5, Math.Min(100, pr.DecThreshold));
+            _numExpParkLat.Value     = Math.Max(0, Math.Min(5000, pr.ParkLatencyMs));
             _cmbExpCooling.SelectedIndex = Math.Max(0, Math.Min(1, pr.CoolingPolicy));
             _cmbExpAspm.SelectedIndex    = Math.Max(0, Math.Min(2, pr.PcieAspm));
-            _numExpNvmeIdle.Value  = Math.Max(50, Math.Min(5000, pr.NvmeIdleMs));
+            _numExpNvmeIdle.Value    = Math.Max(50, Math.Min(5000, pr.NvmeIdleMs));
+            _numExpNvmeSecIdle.Value = Math.Max(50, Math.Min(5000, pr.NvmeSecIdleMs));
+            _cmbExpWifi.SelectedIndex    = Math.Max(0, Math.Min(3, pr.WifiPowerSave));
+            _cmbExpUsb.SelectedIndex     = Math.Max(0, Math.Min(1, pr.UsbSuspend));
             _cmbExpDevIdle.SelectedIndex = Math.Max(0, Math.Min(1, pr.DeviceIdle));
+            _numExpBright.Value      = Math.Max(10, Math.Min(100, pr.BrightnessPct));
             _lblCustSaved.Text = "";
         }
 
@@ -848,14 +956,20 @@ namespace PredatorColdEcoApp
             pr.SchedPolicy = (_cmbCustSched.SelectedIndex == 0) ? 2 : (_cmbCustSched.SelectedIndex == 1 ? 4 : 5);
             pr.Epp = (int)_numCustEpp.Value;
             pr.Overlay = (_cmbCustOverlay.SelectedIndex == 0) ? "Efficiency" : (_cmbCustOverlay.SelectedIndex == 2 ? "Performance" : "Balanced");
-            pr.BoostPolicy = (int)_numExpBoostPol.Value;
-            pr.MinCores = (int)_numExpMinCores.Value;
-            pr.MaxCores = (int)_numExpMaxCores.Value;
-            pr.IncThreshold = (int)_numExpIncThresh.Value;
+            pr.BoostPolicy   = (int)_numExpBoostPol.Value;
+            pr.MinCores      = (int)_numExpMinCores.Value;
+            pr.MaxCores      = (int)_numExpMaxCores.Value;
+            pr.IncThreshold  = (int)_numExpIncThresh.Value;
+            pr.DecThreshold  = (int)_numExpDecThresh.Value;
+            pr.ParkLatencyMs = (int)_numExpParkLat.Value;
             pr.CoolingPolicy = _cmbExpCooling.SelectedIndex;
-            pr.PcieAspm = _cmbExpAspm.SelectedIndex;
-            pr.NvmeIdleMs = (int)_numExpNvmeIdle.Value;
-            pr.DeviceIdle = _cmbExpDevIdle.SelectedIndex;
+            pr.PcieAspm      = _cmbExpAspm.SelectedIndex;
+            pr.NvmeIdleMs    = (int)_numExpNvmeIdle.Value;
+            pr.NvmeSecIdleMs = (int)_numExpNvmeSecIdle.Value;
+            pr.WifiPowerSave = _cmbExpWifi.SelectedIndex;
+            pr.UsbSuspend    = _cmbExpUsb.SelectedIndex;
+            pr.DeviceIdle    = _cmbExpDevIdle.SelectedIndex;
+            pr.BrightnessPct = (int)_numExpBright.Value;
             SaveConfig();
             _lastAppliedKey = null;
             _forceRefresh = true;
@@ -982,15 +1096,47 @@ namespace PredatorColdEcoApp
             tbl.Controls.Add(ctrl, 1, row);
         }
 
+        private void RefreshLocalizedTexts()
+        {
+            _navDash.Text     = L10n.T("nav_dash");
+            _navCustom.Text   = L10n.T("nav_custom");
+            _navApps.Text     = L10n.T("nav_apps");
+            _navSettings.Text = L10n.T("nav_settings");
+            _navAbout.Text    = L10n.T("nav_about");
+            _chkAutoSync.Text = L10n.T("auto_sync");
+        }
+
         private Panel CreateCard(string titleText)
         {
-            var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(6, 26, 6, 4), Margin = new Padding(0, 0, 0, 10) };
-            p.Paint += (s, e) => { using (var pen = new Pen(_theme.BorderCol)) e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1); };
-            var lbl = new Label { Text = titleText, Font = new Font("Segoe UI Semibold", 8.5f), Location = new Point(10, 6), AutoSize = true, UseMnemonic = false };
+            var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 28, 8, 6), Margin = new Padding(0, 0, 0, 10) };
+            p.Paint += (s, e) => {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                var rect = new Rectangle(0, 0, p.Width - 1, p.Height - 1);
+                using (var path = RoundedRect(rect, 8))
+                using (var bg = new SolidBrush(_theme.CardBg))
+                using (var pen = new Pen(_theme.BorderCol, 1f))
+                {
+                    e.Graphics.FillPath(bg, path);
+                    e.Graphics.DrawPath(pen, path);
+                }
+            };
+            var lbl = new Label { Text = titleText, Font = new Font("Segoe UI Semibold", 8.5f), Location = new Point(12, 7), AutoSize = true, UseMnemonic = false, BackColor = Color.Transparent };
             p.Controls.Add(lbl);
             _cards.Add(p);
             _cardTitles.Add(lbl);
             return p;
+        }
+
+        private static GraphicsPath RoundedRect(Rectangle bounds, int radius)
+        {
+            int d = radius * 2;
+            var path = new GraphicsPath();
+            path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+            path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+            path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+            path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
         }
 
         private Label AddStatRow(TableLayoutPanel tbl, string name, int row)
@@ -1009,6 +1155,7 @@ namespace PredatorColdEcoApp
             var btn = new Button { Text = text, Dock = DockStyle.Fill, Margin = new Padding(4), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(36, 41, 54), ForeColor = accent, Font = new Font("Segoe UI Semibold", 8.5f), Cursor = Cursors.Hand, UseMnemonic = false };
             btn.FlatAppearance.BorderColor = accent;
             btn.FlatAppearance.BorderSize = 1;
+            btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(50, 58, 76);
             btn.Click += onClick;
             return btn;
         }
@@ -1017,8 +1164,8 @@ namespace PredatorColdEcoApp
         {
             var menu = new ContextMenuStrip();
             menu.Items.Add("Open Dashboard", null, (s, e) => ShowDashboard());
-            menu.Items.Add("Toggle Mini-Widget", null, (s, e) => ToggleMiniWidget());
             menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Toggle Mini-Widget", null, (s, e) => ToggleMiniWidget());
             menu.Items.Add("Force Cold Eco", null, (s, e) => ForceMode(2));
             menu.Items.Add("Force Cool Daily (Balanced)", null, (s, e) => ForceMode(0));
             menu.Items.Add("Force Cool Gaming (Perf)", null, (s, e) => ForceMode(3));
@@ -1027,7 +1174,8 @@ namespace PredatorColdEcoApp
             menu.Items.Add("Resume Auto-Sync", null, (s, e) => { _chkAutoSync.Checked = true; });
             menu.Items.Add("Exit", null, (s, e) => { _running = false; _allowClose = true; _trayIcon.Visible = false; Application.Exit(); });
 
-            _trayIcon = new NotifyIcon { Icon = CreateBadgeIcon(_theme.Accent), Text = "PredatorColdEco v" + AppVersion, ContextMenuStrip = menu, Visible = true };
+            _currentTrayIcon = CreateBadgeIcon(_theme.Accent, out _currentTrayHicon);
+            _trayIcon = new NotifyIcon { Icon = _currentTrayIcon, Text = "PredatorColdEco v" + AppVersion, ContextMenuStrip = menu, Visible = true };
             _trayIcon.DoubleClick += (s, e) => ShowDashboard();
         }
 
@@ -1039,7 +1187,16 @@ namespace PredatorColdEcoApp
             if (mode == 0 || mode == 5) c = Color.FromArgb(88, 166, 255);
             else if (mode == 3) c = _theme.AmberWarn;
             else if (mode == 4) c = Color.FromArgb(248, 81, 73);
-            _trayIcon.Icon = CreateBadgeIcon(c);
+
+            IntPtr newHicon;
+            var newIcon = CreateBadgeIcon(c, out newHicon);
+            var oldIcon = _currentTrayIcon;
+            var oldHicon = _currentTrayHicon;
+            _currentTrayIcon = newIcon;
+            _currentTrayHicon = newHicon;
+            _trayIcon.Icon = newIcon;
+            if (oldIcon != null) oldIcon.Dispose();
+            if (oldHicon != IntPtr.Zero) HardwareInterop.DestroyIcon(oldHicon);
         }
 
         private void ShowDashboard()
@@ -1053,6 +1210,12 @@ namespace PredatorColdEcoApp
 
         private Icon CreateBadgeIcon(Color c)
         {
+            IntPtr h;
+            return CreateBadgeIcon(c, out h);
+        }
+
+        private Icon CreateBadgeIcon(Color c, out IntPtr hIcon)
+        {
             using (var bmp = new Bitmap(16, 16))
             using (var g = Graphics.FromImage(bmp))
             {
@@ -1060,7 +1223,8 @@ namespace PredatorColdEcoApp
                 g.Clear(Color.Transparent);
                 using (var b = new SolidBrush(c)) g.FillEllipse(b, 1, 1, 14, 14);
                 using (var p = new Pen(Color.White, 1.5f)) g.DrawEllipse(p, 1, 1, 13, 13);
-                return Icon.FromHandle(bmp.GetHicon());
+                hIcon = bmp.GetHicon();
+                return Icon.FromHandle(hIcon);
             }
         }
 
@@ -1090,6 +1254,21 @@ namespace PredatorColdEcoApp
             {
                 try
                 {
+                    // Zero-BAT Self-Updater: if PredatorColdEcoApp_new.exe is staged, swap & relaunch automatically
+                    string curExe = Process.GetCurrentProcess().MainModule.FileName;
+                    string stagedExe = Path.Combine(Path.GetDirectoryName(curExe), "PredatorColdEcoApp_new.exe");
+                    if (File.Exists(stagedExe) && new FileInfo(stagedExe).Length > 10000)
+                    {
+                        AppendLog("[Updater] Applying staged update and relaunching...");
+                        string cmd = "/c timeout /t 1 /nobreak >nul & move /y \"" + stagedExe + "\" \"" + curExe + "\" & start \"\" \"" + curExe + "\" --minimized";
+                        Process.Start(new ProcessStartInfo("cmd.exe", cmd) { CreateNoWindow = true, UseShellExecute = false });
+                        _running = false;
+                        _allowClose = true;
+                        if (_trayIcon != null) _trayIcon.Visible = false;
+                        this.BeginInvoke((Action)(() => Application.Exit()));
+                        return;
+                    }
+
                     bool onAc = IsOnAC();
                     int? fan = GetQaFanStatus();
                     var appRule = FindMatchingAppRule();
@@ -1246,6 +1425,28 @@ namespace PredatorColdEcoApp
             }
             else _wakeAlertSent = false;
 
+            if (_config.BatteryChargeAlerts)
+            {
+                if (s.OnAC && s.BatteryPct >= 80)
+                {
+                    if (!_bat80AlertSent) { _bat80AlertSent = true; _trayIcon.ShowBalloonTip(3500, "Battery at " + s.BatteryPct + "%", "Reached 80% target—you can unplug or enable smart charging.", ToolTipIcon.Info); }
+                }
+                else if (s.BatteryPct < 75) _bat80AlertSent = false;
+
+                if (!s.OnAC && s.BatteryPct <= 20)
+                {
+                    if (!_bat20AlertSent) { _bat20AlertSent = true; _trayIcon.ShowBalloonTip(3500, "Low Battery (" + s.BatteryPct + "%)", "Consider plugging in soon.", ToolTipIcon.Warning); }
+                }
+                else if (s.BatteryPct > 25) _bat20AlertSent = false;
+            }
+
+            if (_config.AutoClosePredatorSense && _psOpenedAt != DateTime.MinValue && (DateTime.UtcNow - _psOpenedAt).TotalSeconds >= 60)
+            {
+                _psOpenedAt = DateTime.MinValue;
+                foreach (var p in Process.GetProcessesByName("PredatorSense")) { try { p.Kill(); } catch { } }
+                AppendLog("[Helper] Auto-closed PredatorSense UI after 60s to protect dGPU D3 sleep.");
+            }
+
             if (!this.Visible) return;
 
             _lblPowerSource.Text = (s.OnAC ? "AC (Plugged In)" : "Battery (DC)") + "  —  " + s.BatteryPct + "%";
@@ -1314,11 +1515,15 @@ namespace PredatorColdEcoApp
             HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubProc + " 0cc5b647-c1df-4637-891a-dec35c318583 " + pr.MinCores);
             HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubProc + " ea062031-0e34-4ff1-9b6d-eb1059334028 " + pr.MaxCores);
             HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubProc + " 06cadf0e-64ed-448a-8927-ce7bf90eb35d " + pr.IncThreshold);
+            HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubProc + " 12a0ab44-fe28-4fa9-b3bd-4b64f44960a6 " + pr.DecThreshold);
+            HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubProc + " 97cfac41-2217-47eb-992d-618b1977c907 " + pr.ParkLatencyMs);
             HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubProc + " 94d3a615-a899-4ac5-ae2b-e4d8f634367f " + pr.CoolingPolicy);
             HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubPcie + " ee12f906-d277-404b-b6da-e5fa1a576df5 " + pr.PcieAspm);
             HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubDisk + " d639518a-e56d-4345-8af2-b9f32fb26109 " + pr.NvmeIdleMs);
+            HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubDisk + " d3d55efd-c1ff-424e-9dc3-441be7833010 " + pr.NvmeSecIdleMs);
+            HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubWifi + " 12bbebe6-58d6-4636-95bb-3217ef867c1a " + pr.WifiPowerSave);
+            HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubUsb  + " 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 " + pr.UsbSuspend);
             HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubNone + " 4faab71a-92e5-4726-b531-224559672d19 " + pr.DeviceIdle);
-            if (key == "2") HardwareInterop.RunPowerCfg("/setacvalueindex " + _schemeGuid + " " + SubWifi + " 12bbebe6-58d6-4636-95bb-3217ef867c1a 2");
 
             HardwareInterop.RunPowerCfg("/setactive " + _schemeGuid);
             SetOverlay(OverlayFromName(pr.Overlay));
@@ -1328,6 +1533,7 @@ namespace PredatorColdEcoApp
                 if (key == "2") HardwareInterop.SetRefreshRate(60);
                 else if (key == "3" || key == "4") HardwareInterop.SetRefreshRate(_maxRefreshHz);
             }
+            if (_config.AutoBrightness) HardwareInterop.SetMonitorBrightness(pr.BrightnessPct);
             AppendLog("[GUI] Applied AC: " + pr.Name + (string.IsNullOrEmpty(ruleTag) ? "" : " (App: " + ruleTag + ")"));
         }
 
@@ -1345,6 +1551,7 @@ namespace PredatorColdEcoApp
                 HardwareInterop.RunPowerCfg("/setactive " + _schemeGuid);
                 SetOverlay(OverlayFromName(pr.Overlay));
                 if (_config.AutoRefreshRate) HardwareInterop.SetRefreshRate(60);
+                if (_config.AutoBrightness) HardwareInterop.SetMonitorBrightness(pr.BrightnessPct);
                 AppendLog("[GUI] Applied DC: " + pr.Name);
             }
             else
