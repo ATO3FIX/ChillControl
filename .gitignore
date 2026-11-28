@@ -1,0 +1,11 @@
+# Logs & local machine backups
+*.log
+original_ac_backup.json
+original_dc_backup.json
+app_config.json
+settings.json
+wmi_probe_results.txt
+PredatorColdEcoApp_new.exe
+
+# Third-party tools
+ThrottleStop_9.7.3/
