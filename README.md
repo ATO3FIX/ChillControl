@@ -1,6 +1,6 @@
 <p align="left"><img src="App/chillcontrol_logo.png" width="96" alt="ChillControl Logo" /></p>
 
-# ChillControl (`v0.0.11 Alpha`)
+# ChillControl (`v0.0.12 Alpha`)
 
 **Created by Rhys Hobbs-McClean** • Contact: `atomfix@gmail.com`
 
@@ -17,6 +17,7 @@ Even in PredatorSense's **Quiet / Eco** mode while plugged in, Windows often lea
 
 ## Key Features
 * **Automatic 4-Mode Sync:** Detects your PredatorSense Mode button (`Quiet / Cold Eco`, `Balanced / Cool Daily`, `Performance / Cool Gaming`, `Turbo / Uncapped`, and `Battery Eco`) and applies tailored AC/DC profiles automatically.
+* **RGB Keyboard & Chassis Lighting:** Native OpenRGB SDK client (`127.0.0.1:6742`) supporting Static, Breathing, Neon, Wave, Shifting, Zoom, Meteor, and Twinkling effects, per-device control, Mode-Color Sync, and Battery Eco Auto-Off (no raw HID writes or kernel drivers).
 * **Zero-Wake dGPU Monitoring:** Checks the discrete GPU's `D3 (0W)` vs `D0 (Awake)` state without waking it; only queries GPU temperature when already awake, with a one-click **Sleep dGPU (Stop Wakers)** helper.
 * **Custom Tuning (Basic & Expert):** Customize P-Core / E-Core Max MHz, Boost Mode, Thread Scheduling, EPP, Core Parking, Boost Policy, Increase/Decrease Thresholds, Cooling Policy, PCIe ASPM, NVMe Idle Timeouts, Wi-Fi Power Saving, USB Selective Suspend, and Auto Screen Brightness—plus **Export/Import JSON** and **Reset Defaults**.
 * **Per-App Auto-Switcher (`App Rules`):** Automatically switch to *Cool Gaming* or *Turbo* when a chosen `.exe` launches, and revert when it closes.
