@@ -2,7 +2,7 @@
 
 # ChillControl (`v0.0.12 Alpha`)
 
-**Created by Rhys Hobbs-McClean** • Contact: `atomfix@gmail.com`
+**Created by ATO3FIX** • Contact: `atomfix@gmail.com`
 
 A lightweight, **driver-free** Windows power, thermal, and dGPU sleep control utility built for **Acer Predator** laptops (developed on **Predator PHN16-73**, Intel Core Ultra 9 275HX + NVIDIA GeForce RTX 5070 Ti).
 

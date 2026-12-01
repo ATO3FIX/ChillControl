@@ -1058,7 +1058,7 @@ namespace PredatorColdEcoApp
             for (int i = 0; i < 6; i++) tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 6f));
 
             AddStatRow(tbl, "Application:", 0).Text = "ChillControl  v" + AppVersion + " (Alpha)";
-            AddStatRow(tbl, "Created By:", 1).Text = "Rhys Hobbs-McClean";
+            AddStatRow(tbl, "Created By:", 1).Text = "ATO3FIX";
 
             var lnk = new LinkLabel { Text = "atomfix@gmail.com", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI Semibold", 9.5f) };
             lnk.LinkClicked += (s, e) => { try { Process.Start("mailto:atomfix@gmail.com"); } catch { } };
