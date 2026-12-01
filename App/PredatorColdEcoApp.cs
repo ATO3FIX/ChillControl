@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Management;
+using System.Net;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -45,7 +46,9 @@ namespace PredatorColdEcoApp
 
     public class MainForm : Form
     {
-        private const string AppVersion = "0.0.13";
+        private const string AppVersion = "0.0.14";
+        private const string RepoApiLatestUrl = "https://api.github.com/repos/ATO3FIX/ChillControl/releases/latest";
+        private const string RepoReleasesPage = "https://github.com/ATO3FIX/ChillControl/releases";
 
         private static readonly Guid OverlayEfficiency = new Guid("961cc777-2547-4f9d-8174-7d86181b8a7a");
         private static readonly Guid OverlayBalanced   = new Guid("00000000-0000-0000-0000-000000000000");
@@ -152,8 +155,8 @@ namespace PredatorColdEcoApp
         // Settings Tab (#1, #2, #6, #7, #8, #9)
         private NumericUpDown _numPollSec;
         private ComboBox _cmbTheme, _cmbLanguage;
-        private CheckBox _chkOptBattery, _chkAutoSyncBoot, _chkAutoRefresh, _chkAutoBright, _chkBatAlerts, _chkAutoClosePs, _chkWakeAlert, _chkHwinfoShm;
-        private Label _lblSettingsSaved, _lblLogonStatus;
+        private CheckBox _chkOptBattery, _chkAutoSyncBoot, _chkAutoRefresh, _chkAutoBright, _chkBatAlerts, _chkAutoClosePs, _chkWakeAlert, _chkHwinfoShm, _chkUpdatesOnStart;
+        private Label _lblSettingsSaved, _lblLogonStatus, _lblUpdateStatus;
 
         public MainForm(bool startMinimized)
         {
@@ -179,6 +182,7 @@ namespace PredatorColdEcoApp
             ApplyThemeToForm();
 
             if (!startMinimized) CheckFirstRunLogonTask();
+            if (_config.CheckUpdatesOnStart) CheckForUpdates(true);
 
             _workerThread = new Thread(BackgroundLoop) { IsBackground = true };
             _workerThread.Start();
@@ -958,12 +962,12 @@ namespace PredatorColdEcoApp
             var p = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             var card = CreateCard("APP CONFIGURATION, THEME, LANGUAGE & STARTUP");
             card.Dock = DockStyle.Top;
-            card.Height = 560;
+            card.Height = 595;
 
-            var tbl = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 13, Padding = new Padding(12, 8, 12, 8) };
+            var tbl = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 14, Padding = new Padding(12, 8, 12, 8) };
             tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 260));
             tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 13; i++) tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 13f));
+            for (int i = 0; i < 14; i++) tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 14f));
 
             _cmbTheme = MakeDarkCombo(new[] { "PredatorCyan", "PredatorCrimson", "EmeraldEco", "CleanLight", "HighContrast" });
             _cmbTheme.SelectedItem = _config.Theme;
@@ -983,8 +987,9 @@ namespace PredatorColdEcoApp
             _chkBatAlerts     = new CheckBox { Text = "Battery Charge Alerts (80% Full / 20% Low)", Checked = _config.BatteryChargeAlerts, Dock = DockStyle.Fill };
             _chkAutoClosePs   = new CheckBox { Text = "Auto-close PredatorSense UI 60s after quick-launch (saves dGPU)", Checked = _config.AutoClosePredatorSense, Dock = DockStyle.Fill };
             _chkWakeAlert     = new CheckBox { Text = "Notify when background app wakes dGPU in Cold Eco", Checked = _config.WakeGuardAlert, Dock = DockStyle.Fill };
-            _chkHwinfoShm     = new CheckBox { Text = "Read HWiNFO64 Shared Memory if running (zero drivers)", Checked = _config.EnableHwinfoShm, Dock = DockStyle.Fill };
-            _lblLogonStatus   = new Label { Text = "Checking...", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+            _chkHwinfoShm       = new CheckBox { Text = "Read HWiNFO64 Shared Memory if running (zero drivers)", Checked = _config.EnableHwinfoShm, Dock = DockStyle.Fill };
+            _chkUpdatesOnStart  = new CheckBox { Text = "Check GitHub Releases for updates on launch", Checked = _config.CheckUpdatesOnStart, Dock = DockStyle.Fill };
+            _lblLogonStatus     = new Label { Text = "Checking...", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
 
             AddFormRow(tbl, "App Theme:", _cmbTheme, 0);
             AddFormRow(tbl, "Language (reopen to apply):", _cmbLanguage, 1);
@@ -997,7 +1002,8 @@ namespace PredatorColdEcoApp
             AddFormRow(tbl, "PredatorSense Helper:", _chkAutoClosePs, 8);
             AddFormRow(tbl, "dGPU Wake Guard:", _chkWakeAlert, 9);
             AddFormRow(tbl, "HWiNFO64 Integration:", _chkHwinfoShm, 10);
-            AddFormRow(tbl, "Windows Logon Task:", _lblLogonStatus, 11);
+            AddFormRow(tbl, "Auto Update Check:", _chkUpdatesOnStart, 11);
+            AddFormRow(tbl, "Windows Logon Task:", _lblLogonStatus, 12);
 
             var btnRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight };
             var btnSave = MakeBtn(L10n.T("btn_save"), _theme.Accent, (s, e) => {
@@ -1012,6 +1018,7 @@ namespace PredatorColdEcoApp
                 _config.AutoClosePredatorSense = _chkAutoClosePs.Checked;
                 _config.WakeGuardAlert = _chkWakeAlert.Checked;
                 _config.EnableHwinfoShm = _chkHwinfoShm.Checked;
+                _config.CheckUpdatesOnStart = _chkUpdatesOnStart.Checked;
                 SaveConfig();
                 _theme = ThemePalette.Get(_config.Theme);
                 L10n.SetLanguage(_config.Language);
@@ -1042,8 +1049,8 @@ namespace PredatorColdEcoApp
 
             _lblSettingsSaved = new Label { Text = "", ForeColor = _theme.GreenOk, AutoSize = true, Margin = new Padding(8, 8, 0, 0) };
             btnRow.Controls.AddRange(new Control[] { btnSave, btnInstallTask, btnRemoveTask, btnClearLog, _lblSettingsSaved });
-            tbl.Controls.Add(new Label(), 0, 12);
-            tbl.Controls.Add(btnRow, 1, 12);
+            tbl.Controls.Add(new Label(), 0, 13);
+            tbl.Controls.Add(btnRow, 1, 13);
 
             card.Controls.Add(tbl);
             tbl.BringToFront();
@@ -1088,14 +1095,14 @@ namespace PredatorColdEcoApp
         private Panel BuildAboutPage()
         {
             var p = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
-            p.RowStyles.Add(new RowStyle(SizeType.Absolute, 250));
+            p.RowStyles.Add(new RowStyle(SizeType.Absolute, 290));
             p.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             var card = CreateCard("ABOUT CHILL CONTROL");
-            var tbl = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 6, Padding = new Padding(14, 6, 14, 6) };
+            var tbl = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 8, Padding = new Padding(14, 6, 14, 6) };
             tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
             tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 6; i++) tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 6f));
+            for (int i = 0; i < 8; i++) tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 8f));
 
             AddStatRow(tbl, "Application:", 0).Text = "ChillControl  v" + AppVersion + " (Alpha)";
             AddStatRow(tbl, "Created By:", 1).Text = "ATO3FIX";
@@ -1107,9 +1114,27 @@ namespace PredatorColdEcoApp
             tbl.Controls.Add(kCon, 0, 2);
             tbl.Controls.Add(lnk, 1, 2);
 
-            AddStatRow(tbl, "Detected System:", 3).Text = _modelName + " (" + _cpuName + ")";
-            AddStatRow(tbl, "Detected dGPU:", 4).Text = _gpuName;
-            AddStatRow(tbl, "Architecture:", 5).Text = "Native Windows powercfg + P/E-Core Scaling (Zero Kernel Drivers)";
+            var lnkGit = new LinkLabel { Text = "https://github.com/ATO3FIX/ChillControl", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI Semibold", 9.5f) };
+            lnkGit.LinkClicked += (s, e) => { try { Process.Start("https://github.com/ATO3FIX/ChillControl"); } catch { } };
+            var kGit = new Label { Text = "GitHub Repo:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+            _statKeys.Add(kGit);
+            tbl.Controls.Add(kGit, 0, 3);
+            tbl.Controls.Add(lnkGit, 1, 3);
+
+            AddStatRow(tbl, "Detected System:", 4).Text = _modelName + " (" + _cpuName + ")";
+            AddStatRow(tbl, "Detected dGPU:", 5).Text = _gpuName;
+            AddStatRow(tbl, "Architecture:", 6).Text = "Native Windows powercfg + P/E-Core Scaling + OpenRGB SDK";
+
+            var updRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0) };
+            var btnCheckUpd = MakeBtn("Check for Updates", _theme.Accent, (s, e) => CheckForUpdates(false));
+            btnCheckUpd.Dock = DockStyle.None; btnCheckUpd.Size = new Size(155, 28);
+            _lblUpdateStatus = new Label { Text = "", ForeColor = _theme.TextMuted, AutoSize = true, Margin = new Padding(10, 6, 0, 0) };
+            updRow.Controls.AddRange(new Control[] { btnCheckUpd, _lblUpdateStatus });
+            var kUpd = new Label { Text = "Updates:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+            _statKeys.Add(kUpd);
+            tbl.Controls.Add(kUpd, 0, 7);
+            tbl.Controls.Add(updRow, 1, 7);
+
             card.Controls.Add(tbl);
             tbl.BringToFront();
 
@@ -1119,6 +1144,9 @@ namespace PredatorColdEcoApp
                 Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
                 BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.5f), Dock = DockStyle.Fill,
                 Text =
+                    "v0.0.14 (Alpha) - Added GitHub Releases 'Check for Updates' (manual + optional on\r\n" +
+                    "                 launch) on About page, removed cmd.exe self-updater for cleaner\r\n" +
+                    "                 Windows Smart App Control / Defender reputation.\r\n" +
                     "v0.0.13 (Alpha) - 100% standalone single-EXE release (no external PowerShell scripts\r\n" +
                     "                 needed), detailed first-run Accept/Decline setup consent popup, and\r\n" +
                     "                 built-in Uninstall & Reset Defaults button in Settings.\r\n" +
@@ -1157,6 +1185,70 @@ namespace PredatorColdEcoApp
             return p;
         }
 
+        private void CheckForUpdates(bool silent)
+        {
+            if (!silent && _lblUpdateStatus != null) _lblUpdateStatus.Text = "Checking GitHub...";
+            ThreadPool.QueueUserWorkItem(_ => {
+                try
+                {
+                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+                    var req = (HttpWebRequest)WebRequest.Create(RepoApiLatestUrl);
+                    req.UserAgent = "ChillControl/" + AppVersion;
+                    req.Timeout = 5000;
+                    string json;
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    using (var sr = new StreamReader(resp.GetResponseStream()))
+                        json = sr.ReadToEnd();
+
+                    var data = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+                    string tag = data.ContainsKey("tag_name") ? (data["tag_name"] ?? "").ToString().Trim() : "";
+                    string htmlUrl = data.ContainsKey("html_url") ? (data["html_url"] ?? RepoReleasesPage).ToString() : RepoReleasesPage;
+                    string body = data.ContainsKey("body") ? (data["body"] ?? "").ToString().Trim() : "";
+                    string cleanTag = tag.TrimStart('v', 'V');
+
+                    Version latestVer, currentVer;
+                    if (Version.TryParse(cleanTag, out latestVer) && Version.TryParse(AppVersion, out currentVer))
+                    {
+                        if (latestVer > currentVer)
+                        {
+                            string notes = body.Length > 450 ? body.Substring(0, 450) + "..." : body;
+                            if (this.IsHandleCreated) this.BeginInvoke((Action)(() => {
+                                if (_lblUpdateStatus != null) { _lblUpdateStatus.ForeColor = _theme.GreenOk; _lblUpdateStatus.Text = "Update available: " + tag; }
+                                var ans = MessageBox.Show(
+                                    "A new version of ChillControl is available!\r\n\r\n" +
+                                    "Current: v" + AppVersion + "\r\nLatest:  " + tag + "\r\n\r\n" +
+                                    (string.IsNullOrEmpty(notes) ? "" : "Release Notes:\r\n" + notes + "\r\n\r\n") +
+                                    "Open the GitHub Release page in your browser to download?",
+                                    "ChillControl Update Available", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                                if (ans == DialogResult.Yes) { try { Process.Start(htmlUrl); } catch { } }
+                            }));
+                            return;
+                        }
+                        if (!silent && this.IsHandleCreated) this.BeginInvoke((Action)(() => {
+                            if (_lblUpdateStatus != null) { _lblUpdateStatus.ForeColor = _theme.GreenOk; _lblUpdateStatus.Text = "Up to date (v" + AppVersion + ")"; }
+                            MessageBox.Show("You are running the latest version of ChillControl (v" + AppVersion + ").", "Up to Date", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }));
+                    }
+                }
+                catch (WebException wex)
+                {
+                    if (!silent && this.IsHandleCreated) this.BeginInvoke((Action)(() => {
+                        var http = wex.Response as HttpWebResponse;
+                        string err = (http != null && http.StatusCode == HttpStatusCode.NotFound)
+                            ? "No public GitHub release found yet."
+                            : "Unable to reach GitHub (" + wex.Message + ").";
+                        if (_lblUpdateStatus != null) { _lblUpdateStatus.ForeColor = _theme.AmberWarn; _lblUpdateStatus.Text = err; }
+                    }));
+                }
+                catch
+                {
+                    if (!silent && this.IsHandleCreated) this.BeginInvoke((Action)(() => {
+                        if (_lblUpdateStatus != null) { _lblUpdateStatus.ForeColor = _theme.AmberWarn; _lblUpdateStatus.Text = "Update check failed."; }
+                    }));
+                }
+            });
+        }
+
         private void ApplyThemeToForm()
         {
             this.BackColor = _theme.BgDark;
@@ -1175,6 +1267,7 @@ namespace PredatorColdEcoApp
             _chkAutoClosePs.ForeColor = _theme.TextMain;
             _chkWakeAlert.ForeColor = _theme.TextMain;
             _chkHwinfoShm.ForeColor = _theme.TextMain;
+            if (_chkUpdatesOnStart != null) _chkUpdatesOnStart.ForeColor = _theme.TextMain;
             if (_chkRgbSyncMode != null) _chkRgbSyncMode.ForeColor = _theme.TextMain;
             if (_chkRgbOffEco != null) _chkRgbOffEco.ForeColor = _theme.TextMain;
             if (_lblRgbBrightVal != null) _lblRgbBrightVal.ForeColor = _theme.TextMain;
@@ -1543,21 +1636,6 @@ namespace PredatorColdEcoApp
             {
                 try
                 {
-                    // Zero-BAT Self-Updater: if ChillControl_new.exe is staged, swap & relaunch automatically
-                    string curExe = Process.GetCurrentProcess().MainModule.FileName;
-                    string stagedExe = Path.Combine(Path.GetDirectoryName(curExe), "ChillControl_new.exe");
-                    if (File.Exists(stagedExe) && new FileInfo(stagedExe).Length > 10000)
-                    {
-                        AppendLog("[Updater] Applying staged update and relaunching...");
-                        string cmd = "/c timeout /t 1 /nobreak >nul & move /y \"" + stagedExe + "\" \"" + curExe + "\" & start \"\" \"" + curExe + "\" --minimized";
-                        Process.Start(new ProcessStartInfo("cmd.exe", cmd) { CreateNoWindow = true, UseShellExecute = false });
-                        _running = false;
-                        _allowClose = true;
-                        if (_trayIcon != null) _trayIcon.Visible = false;
-                        this.BeginInvoke((Action)(() => Application.Exit()));
-                        return;
-                    }
-
                     bool onAc = IsOnAC();
                     int? fan = GetQaFanStatus();
                     var appRule = FindMatchingAppRule();

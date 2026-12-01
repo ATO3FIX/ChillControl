@@ -51,6 +51,7 @@ namespace PredatorColdEcoApp
         public bool SyncRgbWithMode = false;
         public bool RgbOffOnBatteryEco = false;
         public bool FirstRunPrompted = false;
+        public bool CheckUpdatesOnStart = true;
         public List<AppRule> AppRules = new List<AppRule>();
         public Dictionary<string, ModePreset> Presets = new Dictionary<string, ModePreset>();
     }
