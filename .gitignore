@@ -9,13 +9,9 @@ PredatorColdEcoApp_new.exe
 PredatorColdEcoApp.exe
 ChillControl_new.exe
 
-# Local setup / diagnostic helpers
-Setup_Git_And_Login.bat
-1_Probe_Modes_Admin.bat
-2_Install_AutoWatcher_Admin.bat
-3_Probe_Hardware_Controls_Admin.bat
-Check_Status.bat
-Probe-AcerControls.ps1
+# Legacy scripts & local diagnostic helpers (everything is now built into ChillControl.exe)
+*.bat
+*.ps1
 
 # Third-party tools
 ThrottleStop_9.7.3/

@@ -50,6 +50,7 @@ namespace PredatorColdEcoApp
         public bool EnableHwinfoShm = true;
         public bool SyncRgbWithMode = false;
         public bool RgbOffOnBatteryEco = false;
+        public bool FirstRunPrompted = false;
         public List<AppRule> AppRules = new List<AppRule>();
         public Dictionary<string, ModePreset> Presets = new Dictionary<string, ModePreset>();
     }

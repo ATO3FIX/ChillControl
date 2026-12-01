@@ -45,7 +45,7 @@ namespace PredatorColdEcoApp
 
     public class MainForm : Form
     {
-        private const string AppVersion = "0.0.12";
+        private const string AppVersion = "0.0.13";
 
         private static readonly Guid OverlayEfficiency = new Guid("961cc777-2547-4f9d-8174-7d86181b8a7a");
         private static readonly Guid OverlayBalanced   = new Guid("00000000-0000-0000-0000-000000000000");
@@ -326,20 +326,51 @@ namespace PredatorColdEcoApp
 
         private void CheckFirstRunLogonTask()
         {
+            if (_config.FirstRunPrompted) return;
             ThreadPool.QueueUserWorkItem(_ => {
                 try
                 {
                     string o = HardwareInterop.RunProcessOutput("schtasks.exe", "/Query /TN ChillControlWatcher /FO LIST");
-                    if (!o.Contains("ChillControlWatcher") && this.IsHandleCreated)
+                    if (o.Contains("ChillControlWatcher"))
                     {
-                        this.BeginInvoke((Action)(() => {
-                            var r = MessageBox.Show("Welcome to ChillControl!\r\n\r\nWould you like to install the automatic Windows Logon task so ChillControl starts silently in the system tray with no future UAC prompts?", "First-Time Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-                            if (r == DialogResult.Yes) InstallOrRemoveTask(true);
-                        }));
+                        _config.FirstRunPrompted = true;
+                        SaveConfig();
+                        return;
+                    }
+                    if (this.IsHandleCreated)
+                    {
+                        this.BeginInvoke((Action)(() => ShowFirstRunConsentDialog()));
                     }
                 }
                 catch { }
             });
+        }
+
+        private void ShowFirstRunConsentDialog()
+        {
+            string msg =
+                "Welcome to ChillControl v" + AppVersion + " (Standalone Edition)\r\n\r\n" +
+                "Before continuing, here is what ChillControl does on your PC:\r\n" +
+                "• Backs up your original Windows AC & DC power settings so you can restore defaults anytime.\r\n" +
+                "• Monitors your PredatorSense Mode button & power source locally (100% offline, zero kernel drivers).\r\n" +
+                "• Applies cool/quiet CPU Boost, MHz, EPP, NVMe, and PCIe power settings in Quiet/Eco mode and restores full power in Performance/Turbo.\r\n" +
+                "• Monitors dGPU sleep state (D3 0W) without waking it and supports Acer OpenRGB lighting.\r\n\r\n" +
+                "Would you like to install the automatic Windows Logon startup task (ChillControlWatcher) so ChillControl starts silently in your system tray with no future UAC prompts?\r\n\r\n" +
+                "• Click YES (Accept) to install automatic startup at logon.\r\n" +
+                "• Click NO (Decline) to run ChillControl manually only (you can change this anytime in Settings).";
+
+            var r = MessageBox.Show(msg, "ChillControl — First-Time Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            _config.FirstRunPrompted = true;
+            SaveConfig();
+            if (r == DialogResult.Yes)
+            {
+                InstallOrRemoveTask(true);
+                AppendLog("[Setup] User accepted automatic Windows Logon startup task.");
+            }
+            else
+            {
+                AppendLog("[Setup] User declined auto-start task (manual mode).");
+            }
         }
 
         private void SaveConfig()
@@ -992,9 +1023,18 @@ namespace PredatorColdEcoApp
             btnSave.Dock = DockStyle.None; btnSave.Size = new Size(135, 32);
 
             var btnInstallTask = MakeBtn("Install Auto-Start", _theme.GreenOk, (s, e) => InstallOrRemoveTask(true));
-            btnInstallTask.Dock = DockStyle.None; btnInstallTask.Size = new Size(135, 32);
-            var btnRemoveTask = MakeBtn("Remove Task", _theme.AmberWarn, (s, e) => InstallOrRemoveTask(false));
-            btnRemoveTask.Dock = DockStyle.None; btnRemoveTask.Size = new Size(115, 32);
+            btnInstallTask.Dock = DockStyle.None; btnInstallTask.Size = new Size(130, 32);
+            var btnRemoveTask = MakeBtn("Uninstall & Reset", _theme.AmberWarn, (s, e) => {
+                var r = MessageBox.Show("Remove the Windows Logon auto-start task and restore all original AC & DC Windows power settings?", "Uninstall ChillControl", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (r == DialogResult.Yes)
+                {
+                    InstallOrRemoveTask(false);
+                    _chkAutoSync.Checked = false;
+                    ThreadPool.QueueUserWorkItem(_ => { RestoreAllDefaults(); _forceRefresh = true; });
+                    _lblSettingsSaved.Text = "Uninstalled & restored defaults! Safe to delete .exe.";
+                }
+            });
+            btnRemoveTask.Dock = DockStyle.None; btnRemoveTask.Size = new Size(135, 32);
             var btnClearLog = MakeBtn(L10n.T("btn_clear_log"), _theme.TextMuted, (s, e) => {
                 try { File.WriteAllText(_logPath, ""); _txtLog.Text = ""; _lblSettingsSaved.Text = "Log cleared."; } catch { }
             });
@@ -1079,6 +1119,9 @@ namespace PredatorColdEcoApp
                 Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
                 BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.5f), Dock = DockStyle.Fill,
                 Text =
+                    "v0.0.13 (Alpha) - 100% standalone single-EXE release (no external PowerShell scripts\r\n" +
+                    "                 needed), detailed first-run Accept/Decline setup consent popup, and\r\n" +
+                    "                 built-in Uninstall & Reset Defaults button in Settings.\r\n" +
                     "v0.0.12 (Alpha) - Added Lighting tab via Acer OpenRGB SDK (127.0.0.1:6742): control\r\n" +
                     "                 Keyboard, Mode Key & Cover Logo RGB effects/brightness/speed, plus\r\n" +
                     "                 Power-Mode Color Sync and Battery Eco Auto-Off.\r\n" +
