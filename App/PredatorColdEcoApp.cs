@@ -46,7 +46,7 @@ namespace PredatorColdEcoApp
 
     public class MainForm : Form
     {
-        private const string AppVersion = "0.0.14";
+        private const string AppVersion = "0.0.15";
         private const string RepoApiLatestUrl = "https://api.github.com/repos/ATO3FIX/ChillControl/releases/latest";
         private const string RepoReleasesPage = "https://github.com/ATO3FIX/ChillControl/releases";
 
@@ -114,8 +114,8 @@ namespace PredatorColdEcoApp
         private int _statWattCount = 0;
 
         // UI Controls
-        private Panel _pageDash, _pageCustom, _pageLight, _pageApps, _pageSettings, _pageAbout;
-        private Button _navDash, _navCustom, _navLight, _navApps, _navSettings, _navAbout;
+        private Panel _pageDash, _pageCustom, _pageApps, _pageSettings, _pageAbout;
+        private Button _navDash, _navCustom, _navApps, _navSettings, _navAbout;
         private TableLayoutPanel _root, _header, _navBar;
         private Label _lblTitle, _lblSub;
         private readonly List<Panel> _cards = new List<Panel>();
@@ -137,15 +137,6 @@ namespace PredatorColdEcoApp
         private NumericUpDown _numExpBoostPol, _numExpMinCores, _numExpMaxCores, _numExpIncThresh, _numExpDecThresh, _numExpParkLat, _numExpNvmeIdle, _numExpNvmeSecIdle, _numExpBright;
         private ComboBox _cmbExpCooling, _cmbExpAspm, _cmbExpDevIdle, _cmbExpWifi, _cmbExpUsb;
         private Label _lblCustSaved;
-
-        // Lighting Tab (OpenRGB)
-        private List<RgbControllerInfo> _rgbControllers = new List<RgbControllerInfo>();
-        private Label _lblRgbStatus, _lblRgbBrightVal, _lblRgbSpeedVal, _lblRgbSaved;
-        private ComboBox _cmbRgbDevice, _cmbRgbEffect;
-        private Panel _pnlRgbSwatch;
-        private TrackBar _trkRgbBright, _trkRgbSpeed;
-        private CheckBox _chkRgbSyncMode, _chkRgbOffEco;
-        private Color _selectedRgbColor = Color.FromArgb(0, 195, 227);
 
         // App Rules Tab (#5)
         private ListBox _lstAppRules;
@@ -439,29 +430,26 @@ namespace PredatorColdEcoApp
             _header.Controls.Add(_chkAutoSync, 2, 0);
             _header.SetRowSpan(_chkAutoSync, 2);
 
-            _navBar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1, Margin = new Padding(0, 0, 0, 8) };
-            for (int i = 0; i < 6; i++) _navBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 6f));
+            _navBar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 1, Margin = new Padding(0, 0, 0, 8) };
+            for (int i = 0; i < 5; i++) _navBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
             _navDash     = MakeNavBtn(L10n.T("nav_dash"), (s, e) => SwitchTab(0));
             _navCustom   = MakeNavBtn(L10n.T("nav_custom"), (s, e) => SwitchTab(1));
-            _navLight    = MakeNavBtn(L10n.T("nav_light"), (s, e) => SwitchTab(2));
-            _navApps     = MakeNavBtn(L10n.T("nav_apps"), (s, e) => SwitchTab(3));
-            _navSettings = MakeNavBtn(L10n.T("nav_settings"), (s, e) => SwitchTab(4));
-            _navAbout    = MakeNavBtn(L10n.T("nav_about"), (s, e) => SwitchTab(5));
+            _navApps     = MakeNavBtn(L10n.T("nav_apps"), (s, e) => SwitchTab(2));
+            _navSettings = MakeNavBtn(L10n.T("nav_settings"), (s, e) => SwitchTab(3));
+            _navAbout    = MakeNavBtn(L10n.T("nav_about"), (s, e) => SwitchTab(4));
             _navBar.Controls.Add(_navDash, 0, 0);
             _navBar.Controls.Add(_navCustom, 1, 0);
-            _navBar.Controls.Add(_navLight, 2, 0);
-            _navBar.Controls.Add(_navApps, 3, 0);
-            _navBar.Controls.Add(_navSettings, 4, 0);
-            _navBar.Controls.Add(_navAbout, 5, 0);
+            _navBar.Controls.Add(_navApps, 2, 0);
+            _navBar.Controls.Add(_navSettings, 3, 0);
+            _navBar.Controls.Add(_navAbout, 4, 0);
 
             var pageHost = new Panel { Dock = DockStyle.Fill };
             _pageDash     = BuildDashboardPage();
             _pageCustom   = BuildCustomPage();
-            _pageLight    = BuildLightingPage();
             _pageApps     = BuildAppsPage();
             _pageSettings = BuildSettingsPage();
             _pageAbout    = BuildAboutPage();
-            pageHost.Controls.AddRange(new Control[] { _pageDash, _pageCustom, _pageLight, _pageApps, _pageSettings, _pageAbout });
+            pageHost.Controls.AddRange(new Control[] { _pageDash, _pageCustom, _pageApps, _pageSettings, _pageAbout });
 
             _root.Controls.Add(_header, 0, 0);
             _root.Controls.Add(_navBar, 0, 1);
@@ -487,20 +475,18 @@ namespace PredatorColdEcoApp
         {
             _pageDash.Visible     = (idx == 0);
             _pageCustom.Visible   = (idx == 1);
-            _pageLight.Visible    = (idx == 2);
-            _pageApps.Visible     = (idx == 3);
-            _pageSettings.Visible = (idx == 4);
-            _pageAbout.Visible    = (idx == 5);
+            _pageApps.Visible     = (idx == 2);
+            _pageSettings.Visible = (idx == 3);
+            _pageAbout.Visible    = (idx == 4);
 
-            Button[] btns = { _navDash, _navCustom, _navLight, _navApps, _navSettings, _navAbout };
+            Button[] btns = { _navDash, _navCustom, _navApps, _navSettings, _navAbout };
             for (int i = 0; i < btns.Length; i++)
             {
                 btns[i].BackColor = (i == idx) ? _theme.CardBg : _theme.HeaderBg;
                 btns[i].ForeColor = (i == idx) ? _theme.Accent : _theme.TextMuted;
                 btns[i].FlatAppearance.BorderColor = (i == idx) ? _theme.Accent : _theme.BorderCol;
             }
-            if (idx == 2 && _rgbControllers.Count == 0) RefreshRgbDevices();
-            if (idx == 4) RefreshLogonTaskStatus();
+            if (idx == 3) RefreshLogonTaskStatus();
         }
 
         private Panel BuildDashboardPage()
@@ -699,202 +685,6 @@ namespace PredatorColdEcoApp
             p.Controls.Add(topBar, 0, 0);
             p.Controls.Add(card, 0, 1);
             return p;
-        }
-
-        private Panel BuildLightingPage()
-        {
-            var p = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-            var card = CreateCard("KEYBOARD & CHASSIS RGB LIGHTING (OPENRGB SDK 127.0.0.1:6742)");
-            card.Dock = DockStyle.Top;
-            card.Height = 470;
-
-            var tbl = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 9, Padding = new Padding(12, 8, 12, 8) };
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 210));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 9; i++) tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 9f));
-
-            var statusRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight };
-            _lblRgbStatus = new Label { Text = "Click Refresh to detect OpenRGB devices...", AutoSize = true, Margin = new Padding(0, 8, 12, 0), ForeColor = _theme.Accent };
-            var btnRefresh = MakeBtn("Refresh Devices", _theme.Accent, (s, e) => RefreshRgbDevices());
-            btnRefresh.Dock = DockStyle.None; btnRefresh.Size = new Size(135, 30);
-            statusRow.Controls.AddRange(new Control[] { _lblRgbStatus, btnRefresh });
-
-            _cmbRgbDevice = MakeDarkCombo(new[] { "All RGB Devices" });
-            _cmbRgbDevice.SelectedIndex = 0;
-            _cmbRgbDevice.SelectedIndexChanged += (s, e) => PopulateEffectsForSelectedDevice();
-
-            _cmbRgbEffect = MakeDarkCombo(new[] { "STATIC", "BREATHING", "NEON", "WAVE", "SHIFTING", "ZOOM", "METEOR", "TWINKLING" });
-            _cmbRgbEffect.SelectedIndex = 0;
-
-            // Color picker + presets row
-            var colRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight };
-            _pnlRgbSwatch = new Panel { Size = new Size(34, 28), BackColor = _selectedRgbColor, Margin = new Padding(0, 4, 8, 0), BorderStyle = BorderStyle.FixedSingle };
-            var btnPickCol = MakeBtn("Pick Color...", _theme.TextMain, (s, e) => {
-                using (var dlg = new ColorDialog { Color = _selectedRgbColor, FullOpen = true })
-                {
-                    if (dlg.ShowDialog() == DialogResult.OK) { _selectedRgbColor = dlg.Color; _pnlRgbSwatch.BackColor = dlg.Color; }
-                }
-            });
-            btnPickCol.Dock = DockStyle.None; btnPickCol.Size = new Size(110, 28);
-            colRow.Controls.AddRange(new Control[] { _pnlRgbSwatch, btnPickCol });
-            Color[] presets = {
-                Color.FromArgb(0, 195, 227),   // Cyan
-                Color.FromArgb(250, 18, 48),   // Predator Red
-                Color.FromArgb(52, 211, 153),  // Emerald
-                Color.FromArgb(48, 18, 250),   // Deep Blue
-                Color.FromArgb(245, 166, 35),  // Amber
-                Color.White                    // White
-            };
-            foreach (var pc in presets)
-            {
-                Color cap = pc;
-                var sw = new Button { Size = new Size(28, 28), BackColor = cap, FlatStyle = FlatStyle.Flat, Margin = new Padding(4, 4, 0, 0), Cursor = Cursors.Hand };
-                sw.FlatAppearance.BorderColor = Color.Gray;
-                sw.Click += (s, e) => { _selectedRgbColor = cap; _pnlRgbSwatch.BackColor = cap; };
-                colRow.Controls.Add(sw);
-            }
-
-            // Brightness row
-            var briRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
-            briRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            briRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 55));
-            briRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 95));
-            _trkRgbBright = new TrackBar { Minimum = 0, Maximum = 100, Value = 100, TickFrequency = 10, Dock = DockStyle.Fill };
-            _lblRgbBrightVal = new Label { Text = "100%", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
-            _trkRgbBright.ValueChanged += (s, e) => _lblRgbBrightVal.Text = _trkRgbBright.Value + "%";
-            var btnLedOff = MakeBtn("LEDs Off", _theme.AmberWarn, (s, e) => {
-                _trkRgbBright.Value = 0;
-                ApplyLightingFromUI();
-            });
-            btnLedOff.Margin = new Padding(4, 2, 0, 2);
-            briRow.Controls.Add(_trkRgbBright, 0, 0);
-            briRow.Controls.Add(_lblRgbBrightVal, 1, 0);
-            briRow.Controls.Add(btnLedOff, 2, 0);
-
-            // Speed row
-            var spdRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-            spdRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            spdRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 55));
-            _trkRgbSpeed = new TrackBar { Minimum = 1, Maximum = 9, Value = 5, TickFrequency = 1, Dock = DockStyle.Fill };
-            _lblRgbSpeedVal = new Label { Text = "5", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
-            _trkRgbSpeed.ValueChanged += (s, e) => _lblRgbSpeedVal.Text = _trkRgbSpeed.Value.ToString();
-            spdRow.Controls.Add(_trkRgbSpeed, 0, 0);
-            spdRow.Controls.Add(_lblRgbSpeedVal, 1, 0);
-
-            _chkRgbSyncMode = new CheckBox { Text = "Sync static RGB color with Power Mode (Cyan=Eco, Blue=Daily, Amber=Gaming, Red=Turbo)", Checked = _config.SyncRgbWithMode, Dock = DockStyle.Fill };
-            _chkRgbOffEco   = new CheckBox { Text = "Automatically turn RGB OFF (0%) in Battery Eco mode", Checked = _config.RgbOffOnBatteryEco, Dock = DockStyle.Fill };
-
-            var applyRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight };
-            var btnApplyRgb = MakeBtn("Apply & Save Lighting", _theme.Accent, (s, e) => {
-                _config.SyncRgbWithMode = _chkRgbSyncMode.Checked;
-                _config.RgbOffOnBatteryEco = _chkRgbOffEco.Checked;
-                SaveConfig();
-                ApplyLightingFromUI();
-            });
-            btnApplyRgb.Dock = DockStyle.None; btnApplyRgb.Size = new Size(185, 34);
-            _lblRgbSaved = new Label { Text = "", ForeColor = _theme.GreenOk, AutoSize = true, Margin = new Padding(12, 10, 0, 0) };
-            applyRow.Controls.AddRange(new Control[] { btnApplyRgb, _lblRgbSaved });
-
-            AddFormRow(tbl, "OpenRGB Status:", statusRow, 0);
-            AddFormRow(tbl, "Target Device:", _cmbRgbDevice, 1);
-            AddFormRow(tbl, "Lighting Effect:", _cmbRgbEffect, 2);
-            AddFormRow(tbl, "Color:", colRow, 3);
-            AddFormRow(tbl, "Brightness:", briRow, 4);
-            AddFormRow(tbl, "Effect Speed:", spdRow, 5);
-            AddFormRow(tbl, "Mode Color Sync:", _chkRgbSyncMode, 6);
-            AddFormRow(tbl, "Battery Eco RGB:", _chkRgbOffEco, 7);
-            tbl.Controls.Add(new Label(), 0, 8);
-            tbl.Controls.Add(applyRow, 1, 8);
-
-            card.Controls.Add(tbl);
-            tbl.BringToFront();
-            p.Controls.Add(card);
-            return p;
-        }
-
-        private void RefreshRgbDevices()
-        {
-            _lblRgbStatus.Text = "Connecting to 127.0.0.1:6742...";
-            ThreadPool.QueueUserWorkItem(_ => {
-                try
-                {
-                    var list = OpenRgbClient.ListControllers();
-                    if (this.IsHandleCreated) this.BeginInvoke((Action)(() => {
-                        _rgbControllers = list;
-                        _cmbRgbDevice.Items.Clear();
-                        _cmbRgbDevice.Items.Add("All RGB Devices");
-                        foreach (var c in list) _cmbRgbDevice.Items.Add(c.Name);
-                        _cmbRgbDevice.SelectedIndex = 0;
-                        _lblRgbStatus.ForeColor = _theme.GreenOk;
-                        _lblRgbStatus.Text = "Connected (127.0.0.1:6742) — " + list.Count + " device(s)";
-                        PopulateEffectsForSelectedDevice();
-                    }));
-                }
-                catch
-                {
-                    if (this.IsHandleCreated) this.BeginInvoke((Action)(() => {
-                        _lblRgbStatus.ForeColor = _theme.AmberWarn;
-                        _lblRgbStatus.Text = "OpenRGB / AcerLightingService not reachable on port 6742";
-                    }));
-                }
-            });
-        }
-
-        private void PopulateEffectsForSelectedDevice()
-        {
-            if (_rgbControllers == null || _rgbControllers.Count == 0) return;
-            int idx = _cmbRgbDevice.SelectedIndex;
-            var ctrl = (idx <= 0 || idx - 1 >= _rgbControllers.Count) ? _rgbControllers[0] : _rgbControllers[idx - 1];
-            string prev = _cmbRgbEffect.SelectedItem != null ? _cmbRgbEffect.SelectedItem.ToString() : "STATIC";
-            _cmbRgbEffect.Items.Clear();
-            foreach (var m in ctrl.Modes)
-            {
-                if (!string.Equals(m.Name, "Direct", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(m.Name, "OPMODE", StringComparison.OrdinalIgnoreCase))
-                    _cmbRgbEffect.Items.Add(m.Name);
-            }
-            int sel = _cmbRgbEffect.Items.IndexOf(prev);
-            _cmbRgbEffect.SelectedIndex = sel >= 0 ? sel : (_cmbRgbEffect.Items.Count > 0 ? 0 : -1);
-        }
-
-        private void ApplyLightingFromUI()
-        {
-            int devIdx = _cmbRgbDevice.SelectedIndex;
-            string effectName = _cmbRgbEffect.SelectedItem != null ? _cmbRgbEffect.SelectedItem.ToString() : "STATIC";
-            Color col = _selectedRgbColor;
-            int bri = _trkRgbBright.Value;
-            int spd = _trkRgbSpeed.Value;
-            _lblRgbSaved.Text = "Applying...";
-
-            ThreadPool.QueueUserWorkItem(_ => {
-                try
-                {
-                    if (_rgbControllers == null || _rgbControllers.Count == 0)
-                        _rgbControllers = OpenRgbClient.ListControllers();
-
-                    var targets = new List<RgbControllerInfo>();
-                    if (devIdx <= 0) targets.AddRange(_rgbControllers);
-                    else if (devIdx - 1 < _rgbControllers.Count) targets.Add(_rgbControllers[devIdx - 1]);
-
-                    foreach (var ctrl in targets)
-                    {
-                        RgbModeInfo mode = null;
-                        foreach (var m in ctrl.Modes)
-                            if (string.Equals(m.Name, effectName, StringComparison.OrdinalIgnoreCase)) { mode = m; break; }
-                        if (mode == null)
-                            foreach (var m in ctrl.Modes)
-                                if (string.Equals(m.Name, "STATIC", StringComparison.OrdinalIgnoreCase)) { mode = m; break; }
-                        if (mode == null && ctrl.Modes.Count > 1) mode = ctrl.Modes[1];
-                        if (mode != null) OpenRgbClient.SetDeviceMode(ctrl.DeviceId, mode, col, bri, spd, true);
-                    }
-                    AppendLog("[RGB] Applied " + effectName + " (" + bri + "%) to " + targets.Count + " device(s).");
-                    if (this.IsHandleCreated) this.BeginInvoke((Action)(() => _lblRgbSaved.Text = "Applied & saved!"));
-                }
-                catch (Exception ex)
-                {
-                    if (this.IsHandleCreated) this.BeginInvoke((Action)(() => _lblRgbSaved.Text = "Failed: " + ex.Message));
-                }
-            });
         }
 
         private Panel BuildAppsPage()
@@ -1123,7 +913,7 @@ namespace PredatorColdEcoApp
 
             AddStatRow(tbl, "Detected System:", 4).Text = _modelName + " (" + _cpuName + ")";
             AddStatRow(tbl, "Detected dGPU:", 5).Text = _gpuName;
-            AddStatRow(tbl, "Architecture:", 6).Text = "Native Windows powercfg + P/E-Core Scaling + OpenRGB SDK";
+            AddStatRow(tbl, "Architecture:", 6).Text = "Native Windows powercfg + P/E-Core Scaling (Zero Kernel Drivers)";
 
             var updRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0) };
             var btnCheckUpd = MakeBtn("Check for Updates", _theme.Accent, (s, e) => CheckForUpdates(false));
@@ -1144,6 +934,8 @@ namespace PredatorColdEcoApp
                 Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
                 BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.5f), Dock = DockStyle.Fill,
                 Text =
+                    "v0.0.15 (Alpha) - Removed OpenRGB socket lighting feature to keep Windows Security\r\n" +
+                    "                 / Smart App Control clean.\r\n" +
                     "v0.0.14 (Alpha) - Added GitHub Releases 'Check for Updates' (manual + optional on\r\n" +
                     "                 launch) on About page, removed cmd.exe self-updater for cleaner\r\n" +
                     "                 Windows Smart App Control / Defender reputation.\r\n" +
@@ -1268,10 +1060,6 @@ namespace PredatorColdEcoApp
             _chkWakeAlert.ForeColor = _theme.TextMain;
             _chkHwinfoShm.ForeColor = _theme.TextMain;
             if (_chkUpdatesOnStart != null) _chkUpdatesOnStart.ForeColor = _theme.TextMain;
-            if (_chkRgbSyncMode != null) _chkRgbSyncMode.ForeColor = _theme.TextMain;
-            if (_chkRgbOffEco != null) _chkRgbOffEco.ForeColor = _theme.TextMain;
-            if (_lblRgbBrightVal != null) _lblRgbBrightVal.ForeColor = _theme.TextMain;
-            if (_lblRgbSpeedVal != null) _lblRgbSpeedVal.ForeColor = _theme.TextMain;
             _lblLogonStatus.ForeColor = _theme.Accent;
             _txtLog.BackColor = _theme.LogBg;
             _txtLog.ForeColor = _theme.LogFg;
@@ -1282,7 +1070,7 @@ namespace PredatorColdEcoApp
             foreach (var l in _statKeys) l.ForeColor = _theme.TextMuted;
             foreach (var l in _statVals) l.ForeColor = _theme.TextMain;
             if (_miniWidget != null && !_miniWidget.IsDisposed) _miniWidget.ApplyTheme(_theme);
-            SwitchTab(_pageDash.Visible ? 0 : (_pageCustom.Visible ? 1 : (_pageLight.Visible ? 2 : (_pageApps.Visible ? 3 : (_pageSettings.Visible ? 4 : 5)))));
+            SwitchTab(_pageDash.Visible ? 0 : (_pageCustom.Visible ? 1 : (_pageApps.Visible ? 2 : (_pageSettings.Visible ? 3 : 4))));
         }
 
         private void SwitchCustomSubTab(bool expert)
@@ -1481,7 +1269,6 @@ namespace PredatorColdEcoApp
         {
             _navDash.Text     = L10n.T("nav_dash");
             _navCustom.Text   = L10n.T("nav_custom");
-            _navLight.Text    = L10n.T("nav_light");
             _navApps.Text     = L10n.T("nav_apps");
             _navSettings.Text = L10n.T("nav_settings");
             _navAbout.Text    = L10n.T("nav_about");
@@ -1901,14 +1688,6 @@ namespace PredatorColdEcoApp
                 else if (key == "3" || key == "4") HardwareInterop.SetRefreshRate(_maxRefreshHz);
             }
             if (_config.AutoBrightness) HardwareInterop.SetMonitorBrightness(pr.BrightnessPct);
-            if (_config.SyncRgbWithMode)
-            {
-                Color mc = Color.FromArgb(59, 130, 246); // Balanced Blue
-                if (key == "2") mc = Color.FromArgb(0, 195, 227);       // Cold Eco Cyan
-                else if (key == "3") mc = Color.FromArgb(245, 166, 35); // Cool Gaming Amber
-                else if (key == "4") mc = Color.FromArgb(250, 18, 48);  // Turbo Red
-                ThreadPool.QueueUserWorkItem(_ => { try { OpenRgbClient.SetStaticAll(mc, 100, false); } catch { } });
-            }
             AppendLog("[GUI] Applied AC: " + pr.Name + (string.IsNullOrEmpty(ruleTag) ? "" : " (App: " + ruleTag + ")"));
         }
 
@@ -1927,7 +1706,6 @@ namespace PredatorColdEcoApp
                 SetOverlay(OverlayFromName(pr.Overlay));
                 if (_config.AutoRefreshRate) HardwareInterop.SetRefreshRate(60);
                 if (_config.AutoBrightness) HardwareInterop.SetMonitorBrightness(pr.BrightnessPct);
-                if (_config.RgbOffOnBatteryEco) ThreadPool.QueueUserWorkItem(_ => { try { OpenRgbClient.SetBrightnessAll(0); } catch { } });
                 AppendLog("[GUI] Applied DC: " + pr.Name);
             }
             else

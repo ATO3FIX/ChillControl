@@ -37,7 +37,7 @@ namespace PredatorColdEcoApp
         private static readonly Dictionary<string, Dictionary<string, string>> Dict = new Dictionary<string, Dictionary<string, string>>
         {
             { "en", new Dictionary<string, string> {
-                {"nav_dash", "Dashboard"}, {"nav_custom", "Custom Tuning"}, {"nav_light", "Lighting"}, {"nav_apps", "App Rules"},
+                {"nav_dash", "Dashboard"}, {"nav_custom", "Custom Tuning"}, {"nav_apps", "App Rules"},
                 {"nav_settings", "Settings"}, {"nav_about", "About"},
                 {"auto_sync", "Auto-Sync with Mode Button"},
                 {"card_tel", "LIVE SYSTEM TELEMETRY"}, {"card_ctrl", "PROFILE OVERRIDES & ACTIONS"}, {"card_log", "ACTIVITY LOG"},
@@ -50,7 +50,7 @@ namespace PredatorColdEcoApp
                 {"btn_save", "Save Settings"}, {"btn_clear_log", "Clear Log"}
             }},
             { "es", new Dictionary<string, string> {
-                {"nav_dash", "Panel"}, {"nav_custom", "Ajuste"}, {"nav_light", "Luces"}, {"nav_apps", "Reglas App"},
+                {"nav_dash", "Panel"}, {"nav_custom", "Ajuste"}, {"nav_apps", "Reglas App"},
                 {"nav_settings", "Ajustes"}, {"nav_about", "Acerca de"},
                 {"auto_sync", "Sincronizar con Botón Modo"},
                 {"card_tel", "TELEMETRÍA DEL SISTEMA"}, {"card_ctrl", "PERFILES Y ACCIONES"}, {"card_log", "REGISTRO"},
@@ -63,7 +63,7 @@ namespace PredatorColdEcoApp
                 {"btn_save", "Guardar"}, {"btn_clear_log", "Limpiar"}
             }},
             { "fr", new Dictionary<string, string> {
-                {"nav_dash", "Tableau"}, {"nav_custom", "Réglages"}, {"nav_light", "Éclairage"}, {"nav_apps", "Règles App"},
+                {"nav_dash", "Tableau"}, {"nav_custom", "Réglages"}, {"nav_apps", "Règles App"},
                 {"nav_settings", "Paramètres"}, {"nav_about", "À propos"},
                 {"auto_sync", "Sync Bouton Mode"},
                 {"card_tel", "TÉLÉMÉTRIE SYSTÈME"}, {"card_ctrl", "PROFILS ET ACTIONS"}, {"card_log", "JOURNAL"},
@@ -76,7 +76,7 @@ namespace PredatorColdEcoApp
                 {"btn_save", "Enregistrer"}, {"btn_clear_log", "Effacer"}
             }},
             { "de", new Dictionary<string, string> {
-                {"nav_dash", "Übersicht"}, {"nav_custom", "Tuning"}, {"nav_light", "Licht"}, {"nav_apps", "App-Regeln"},
+                {"nav_dash", "Übersicht"}, {"nav_custom", "Tuning"}, {"nav_apps", "App-Regeln"},
                 {"nav_settings", "Einstellungen"}, {"nav_about", "Über"},
                 {"auto_sync", "Auto-Sync mit Mode-Taste"},
                 {"card_tel", "SYSTEM-TELEMETRIE"}, {"card_ctrl", "PROFILE & AKTIONEN"}, {"card_log", "PROTOKOLL"},
@@ -89,7 +89,7 @@ namespace PredatorColdEcoApp
                 {"btn_save", "Speichern"}, {"btn_clear_log", "Leeren"}
             }},
             { "pt", new Dictionary<string, string> {
-                {"nav_dash", "Painel"}, {"nav_custom", "Ajuste"}, {"nav_light", "Luzes"}, {"nav_apps", "Regras App"},
+                {"nav_dash", "Painel"}, {"nav_custom", "Ajuste"}, {"nav_apps", "Regras App"},
                 {"nav_settings", "Configurações"}, {"nav_about", "Sobre"},
                 {"auto_sync", "Sincronizar Botão Modo"},
                 {"card_tel", "TELEMETRIA DO SISTEMA"}, {"card_ctrl", "PERFIS E AÇÕES"}, {"card_log", "REGISTRO"},
@@ -102,7 +102,7 @@ namespace PredatorColdEcoApp
                 {"btn_save", "Salvar"}, {"btn_clear_log", "Limpar"}
             }},
             { "pl", new Dictionary<string, string> {
-                {"nav_dash", "Panel"}, {"nav_custom", "Strojenie"}, {"nav_light", "Podświetlenie"}, {"nav_apps", "Reguły App"},
+                {"nav_dash", "Panel"}, {"nav_custom", "Strojenie"}, {"nav_apps", "Reguły App"},
                 {"nav_settings", "Ustawienia"}, {"nav_about", "O programie"},
                 {"auto_sync", "Auto-Sync z przyciskiem Mode"},
                 {"card_tel", "TELEMETRIA SYSTEMU"}, {"card_ctrl", "PROFILE I AKCJE"}, {"card_log", "DZIENNIK"},
@@ -115,7 +115,7 @@ namespace PredatorColdEcoApp
                 {"btn_save", "Zapisz"}, {"btn_clear_log", "Wyczyść"}
             }},
             { "ja", new Dictionary<string, string> {
-                {"nav_dash", "ダッシュボード"}, {"nav_custom", "カスタム調整"}, {"nav_light", "ライティング"}, {"nav_apps", "アプリ連携"},
+                {"nav_dash", "ダッシュボード"}, {"nav_custom", "カスタム調整"}, {"nav_apps", "アプリ連携"},
                 {"nav_settings", "設定"}, {"nav_about", "情報"},
                 {"auto_sync", "モードボタン自動同期"},
                 {"card_tel", "システム情報"}, {"card_ctrl", "プロファイル切替"}, {"card_log", "ログ"},
@@ -128,7 +128,7 @@ namespace PredatorColdEcoApp
                 {"btn_save", "設定保存"}, {"btn_clear_log", "ログ消去"}
             }},
             { "zh", new Dictionary<string, string> {
-                {"nav_dash", "仪表盘"}, {"nav_custom", "自定义调节"}, {"nav_light", "灯效"}, {"nav_apps", "应用规则"},
+                {"nav_dash", "仪表盘"}, {"nav_custom", "自定义调节"}, {"nav_apps", "应用规则"},
                 {"nav_settings", "设置"}, {"nav_about", "关于"},
                 {"auto_sync", "与模式按键自动同步"},
                 {"card_tel", "实时系统遥测"}, {"card_ctrl", "模式切换与操作"}, {"card_log", "活动日志"},

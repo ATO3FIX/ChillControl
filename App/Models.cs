@@ -48,8 +48,6 @@ namespace PredatorColdEcoApp
         public bool AutoClosePredatorSense = false;
         public bool WakeGuardAlert = false;
         public bool EnableHwinfoShm = true;
-        public bool SyncRgbWithMode = false;
-        public bool RgbOffOnBatteryEco = false;
         public bool FirstRunPrompted = false;
         public bool CheckUpdatesOnStart = true;
         public List<AppRule> AppRules = new List<AppRule>();
